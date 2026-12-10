@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ziyrak — enurez signal bilakuzugi · 500 000 so‘m</title>
+<meta name="description" content="Ziyrak: silikon bilakuzukli enurez signalizatori. Namlikni sezadi va bolani uyg‘otadi. Narxi 500 000 so‘m. Buyurtma Telegram orqali.">
+<meta property="og:title" content="Ziyrak — enurez signal bilakuzugi">
+<meta property="og:description" content="Namlikni sezadi, bolani uyg‘otadi. 500 000 so‘m. Buyurtma: t.me/ziyraksoat">
+<meta property="og:image" content="assets/mahsulot-1.jpg">
+<meta name="theme-color" content="#1B2F52">
+<link rel="icon" href="assets/logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--tg:#229ED9;--tg-l:#2AABEE;--tg-d:#1A87BB;--navy:#1B2F52;--orange:#FF7A1A;--orange-d:#E9620A;--bg:#F4F6FB;--card:#fff;--ink:#14213D;--muted:#5B6683;--line:#E3E8F2}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Manrope,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased;padding-bottom:84px}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+h1,h2{letter-spacing:-.02em;line-height:1.15}
+
+header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;color:var(--navy)}
+.brand img{width:40px;height:40px;border-radius:50%}
+.tg-mini{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,var(--tg-l),var(--tg));padding:10px 16px;border-radius:999px;box-shadow:0 8px 18px -8px rgba(34,158,217,.8)}
+.tg-mini svg{width:18px;height:18px}
+
+.btn{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;border:0;border-radius:16px;padding:17px 22px;font:800 17px Manrope,sans-serif;background:linear-gradient(135deg,var(--tg-l),var(--tg));color:#fff;box-shadow:0 12px 26px -12px rgba(34,158,217,.95);transition:transform .15s,filter .15s}
+.btn:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.btn .ico{flex:none;width:32px;height:32px;border-radius:50%;background:#fff;color:var(--tg);display:grid;place-items:center}
+.btn .ico svg{width:18px;height:18px;margin-left:-2px}
+.btn .t{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;text-align:left}
+.btn .t small{font-size:12.5px;font-weight:600;opacity:.9}
+.pulse::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 0 rgba(34,158,217,.55);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 14px rgba(34,158,217,0)}100%{box-shadow:0 0 0 0 rgba(34,158,217,0)}}
+.cta-row{display:flex;flex-direction:column;gap:10px;margin:18px 0 6px}
+.cta-meta{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:700;color:var(--muted)}
+.cta-meta span{display:flex;align-items:center;gap:5px}
+
+/* ---------- Mahsulot ---------- */
+.product{padding:28px 0 40px}
+.product .grid{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:start}
+.product .grid>*{min-width:0}
+.gallery .main{position:relative;aspect-ratio:1/1;background:#fff;border:1px solid var(--line);border-radius:24px;overflow:hidden;display:grid;place-items:center}
+.gallery .main .track{position:absolute;inset:0;display:flex;transition:transform .6s cubic-bezier(.4,0,.2,1)}
+.gallery .main .track img{flex:0 0 100%;width:100%;height:100%;object-fit:cover}
+.gallery .main .nav{z-index:2}
+.gallery .main .nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.92);box-shadow:0 4px 14px rgba(0,0,0,.12);font-size:22px;color:var(--navy);cursor:pointer}
+.gallery .main .prev{left:12px}.gallery .main .next{right:12px}
+.gallery .thumbs{display:flex;gap:10px;margin-top:12px;overflow-x:auto;scrollbar-width:none}
+.gallery .thumbs button{flex:none;width:72px;height:72px;border-radius:14px;border:2px solid var(--line);background:#fff;overflow:hidden;cursor:pointer;padding:4px}
+.gallery .thumbs button.on{border-color:var(--orange)}
+.gallery .thumbs img{width:100%;height:100%;object-fit:contain}
+.gallery .dots{display:none;justify-content:center;gap:6px;margin-top:10px}
+.gallery .dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.gallery .dots i.on{background:var(--orange);width:18px;border-radius:9px}
+.placeholder{width:78%;height:78%}
+
+.info .badge{display:inline-flex;align-items:center;gap:6px;background:#FFF1E6;color:var(--orange-d);font-weight:800;font-size:13px;padding:6px 12px;border-radius:999px}
+.info h1{font-size:clamp(26px,3.4vw,36px);font-weight:800;margin:12px 0 8px}
+.info .sub{color:var(--muted);font-size:16.5px}
+.price{display:flex;align-items:baseline;gap:10px;margin:18px 0 0}
+.price b{font-size:38px;font-weight:800;color:var(--navy);letter-spacing:-.02em}
+.price span{font-size:18px;font-weight:700;color:var(--navy)}
+.benefits{list-style:none;display:flex;flex-direction:column;gap:10px;margin:24px 0 0}
+.benefits li{display:flex;gap:12px;align-items:flex-start;font-weight:600;font-size:15.5px}
+.benefits li i{flex:none;width:26px;height:26px;border-radius:8px;background:#FFF1E6;display:grid;place-items:center;font-style:normal;font-size:14px}
+.handle{text-align:center;margin-top:12px;font-size:14px;color:var(--muted)}
+.handle b{color:#229ED9}
+.trust{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px}
+.trust div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 10px;text-align:center;font-size:12.5px;font-weight:700;color:var(--muted)}
+.trust div span{display:block;font-size:20px;margin-bottom:2px}
+
+/* ---------- Qanday ishlaydi ---------- */
+.how{padding:56px 0}
+.how h2{font-size:clamp(26px,3.4vw,36px);font-weight:800;text-align:center}
+.how .lead{text-align:center;color:var(--muted);margin:8px auto 0;max-width:560px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:32px;position:relative}
+.step{background:#fff;border:1px solid var(--line);border-radius:22px;padding:26px 22px;position:relative}
+.step .n{position:absolute;top:18px;right:18px;width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;font-weight:800;font-size:14px;display:grid;place-items:center}
+.step .ic{width:64px;height:64px;border-radius:18px;background:#FFF1E6;display:grid;place-items:center;font-size:32px;margin-bottom:16px}
+.step h3{font-size:18px;font-weight:800;margin-bottom:6px}
+.step p{font-size:14.5px;color:var(--muted)}
+.note{margin-top:18px;background:#EAF1FF;border-radius:16px;padding:16px 18px;font-size:14.5px;color:var(--navy)}
+
+/* ---------- Yakuniy buyurtma ---------- */
+.final{padding:10px 0 56px}
+.final .box{background:var(--navy);color:#fff;border-radius:28px;padding:34px;display:grid;grid-template-columns:auto 1fr auto;gap:26px;align-items:center}
+.final .box img{width:120px;height:120px;border-radius:20px;object-fit:contain;background:#fff;padding:8px}
+.final h2{font-size:24px;font-weight:800}
+.final p{opacity:.8;margin-top:4px}
+.final .pr{font-size:30px;font-weight:800;margin-top:8px}
+.final .btn{width:auto;white-space:nowrap}
+
+footer{text-align:center;color:var(--muted);font-size:13px;padding:0 20px 30px}
+
+/* ---------- Pastki panel (mobil) ---------- */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(20,33,61,.1);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px}
+.bar .p{flex:none}
+.bar .p small{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.bar .p b{font-size:19px;color:var(--navy)}
+.bar .btn{padding:10px 14px;font-size:15.5px;border-radius:14px;gap:10px}
+.bar .btn .ico{width:28px;height:28px}
+
+@media (max-width:860px){
+  .product{padding:12px 0 28px}
+  .product .grid{grid-template-columns:1fr;gap:16px}
+  .gallery .main{aspect-ratio:1/.86;border-radius:20px}
+  .gallery .dots{margin-top:8px}
+  .info h1{font-size:24px;margin:10px 0 6px}
+  .info .sub{font-size:15px}
+  .price{margin-top:12px}
+  .price b{font-size:32px}
+  .info .badge{font-size:12px}
+  .benefits li{font-size:15px}
+  .trust div{font-size:11.5px;padding:10px 6px}
+  .gallery .thumbs{display:none}
+  .gallery .dots{display:flex}
+  .steps{grid-template-columns:1fr}
+  .final .box{grid-template-columns:1fr;text-align:center;justify-items:center;padding:28px 22px}
+  .final .btn{width:100%}
+}
+@media (min-width:861px){
+  body{padding-bottom:0}
+  /* kompyuterda: pastki o'ng burchakda suzuvchi Telegram tugmasi */
+  .bar{left:auto;right:24px;bottom:24px;border:0;border-radius:20px;padding:10px 10px 10px 18px;box-shadow:0 18px 40px -12px rgba(20,33,61,.35);transform:translateY(160%);transition:transform .35s}
+  .bar.show{transform:none}
+  .bar .btn{width:auto}
+}
+@media (max-width:360px){.bar .p b{font-size:16px}.bar .btn{font-size:14px;padding:10px}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="tg" viewBox="0 0 24 24"><path fill="currentColor" d="M21.9 4.6 18.7 19.7c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.3 13.4 1.5 11.9c-1-.3-1-1 .2-1.5L20.6 3.2c.9-.3 1.6.2 1.3 1.4z"/></symbol>
+</svg>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="assets/logo.webp" alt="">Ziyrak</a>
+    <a class="tg-mini" href="https://t.me/ziyraksoat" target="_blank" rel="noopener"><svg><use href="#tg"/></svg>Buyurtma berish</a>
+  </div>
+</header>
+
+<!-- ============ MAHSULOT ============ -->
+<section class="product">
+  <div class="wrap grid">
+    <div class="gallery">
+      <div class="main" id="main">
+        <!-- Surat topilmasa ko'rinadigan chizma -->
+        <svg class="placeholder" id="ph" viewBox="0 0 300 300" aria-label="Ziyrak bilakuzugi">
+          <ellipse cx="150" cy="170" rx="104" ry="74" fill="none" stroke="#FF7A1A" stroke-width="34"/>
+          <rect x="150" y="70" width="112" height="90" rx="28" fill="#FF8A2E" transform="rotate(-8 206 115)"/>
+          <rect x="164" y="82" width="84" height="66" rx="20" fill="#14213D" transform="rotate(-8 206 115)"/>
+          <path d="M206 92c-8 12-13 18-13 25a13 13 0 0 0 26 0c0-7-5-13-13-25z" fill="#5aa2ff" transform="rotate(-8 206 115)"/>
+        </svg>
+        <button class="nav prev" id="prev" aria-label="Oldingi surat" hidden>‹</button>
+        <button class="nav next" id="next" aria-label="Keyingi surat" hidden>›</button>
+      </div>
+      <div class="thumbs" id="thumbs"></div>
+      <div class="dots" id="dots"></div>
+    </div>
+
+    <div class="info">
+      <span class="badge">🔔 Ovoz + tebranish · simsiz namlik sensori</span>
+      <h1>Ziyrak — enurez signal bilakuzugi</h1>
+      <p class="sub">Bola tunda ho‘l bo‘lib qolsa, bilakuzuk darhol signal beradi va uni uyg‘otadi. Shu tarzda bola tunda o‘zi turishga o‘rganadi.</p>
+
+      <div class="price"><b>500 000</b><span>so‘m</span></div>
+
+      <div class="cta-row">
+        <a class="btn pulse" id="heroBtn" href="https://t.me/ziyraksoat" target="_blank" rel="noopener">
+          <span class="ico"><svg><use href="#tg"/></svg></span>
+          <span class="t">Telegram’da buyurtma berish<small>@ziyraksoat ga yozing</small></span>
+        </a>
+        <div class="cta-meta"><span>🚚 O‘zbekiston bo‘ylab yetkazib beramiz</span></div>
+      </div>
+
+      <ul class="benefits">
+        <li><i>💧</i>Simsiz sensor ilk namlikni sezadi — bilakuzuk darhol signal beradi</li>
+        <li><i>🔔</i>Ovoz yoki tebranish — bolangizga mos rejimni tanlaysiz</li>
+        <li><i>🔋</i>Magnitli zaryadlash — batareya almashtirish shart emas</li>
+        <li><i>🧡</i>Yumshoq silikon tasma — uyquga xalaqit bermaydi</li>
+      </ul>
+
+      <p class="handle" style="margin-top:20px">Savolingiz bormi? Telegram’da yozing: <b>@ziyraksoat</b></p>
+
+      <div class="trust">
+        <div><span>🚚</span>O‘zbekiston bo‘ylab</div>
+        <div><span>💬</span>Tez javob</div>
+        <div><span>🔋</span>Qayta zaryadlanadi</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ QANDAY ISHLAYDI ============ -->
+<section class="how" id="how">
+  <div class="wrap">
+    <h2>Qanday ishlaydi?</h2>
+    <p class="lead">Hammasi oddiy — 3 qadam.</p>
+    <div class="steps">
+      <div class="step"><span class="n">1</span><div class="ic">🩲</div><h3>Sensorni taqing</h3><p>Uxlashdan oldin kichkina simsiz sensorni ichki kiyimga qistiring, bilakuzukni esa bolaning qo‘liga taqing.</p></div>
+      <div class="step"><span class="n">2</span><div class="ic">💧</div><h3>Namlik — signal</h3><p>Ilk tomchi tushishi bilan sensor uni sezadi — bilakuzuk ovoz yoki tebranish bilan signal beradi.</p></div>
+      <div class="step"><span class="n">3</span><div class="ic">🚽</div><h3>Bola uyg‘onadi</h3><p>Bola uyg‘onib, hojatxonaga boradi. Har kecha takrorlangani sari tana o‘zi uyg‘onishni o‘rganadi.</p></div>
+    </div>
+    <p class="note">💡 Natija bir necha hafta muntazam ishlatilganda ko‘rinadi. Dastlabki kechalarda bolaning yonida bo‘lib, uni qo‘llab-quvvatlang — urishmang, maqtang.</p>
+  </div>
+</section>
+
+<!-- ============ BUYURTMA ============ -->
+<section class="final">
+  <div class="wrap">
+    <div class="box">
+      <img id="finalImg" src="assets/logo.webp" alt="Ziyrak">
+      <div>
+        <h2>Ziyrak bilakuzugini buyurtma qiling</h2>
+        <p>Telegram’ga yozing — ism, telefon va manzilingizni qoldirasiz, qolganini o‘zimiz hal qilamiz.</p>
+        <div class="pr">500 000 so‘m</div>
+      </div>
+      <a class="btn" href="https://t.me/ziyraksoat" target="_blank" rel="noopener"><span class="ico"><svg><use href="#tg"/></svg></span>Buyurtma berish</a>
+    </div>
+  </div>
+</section>
+
+<footer>© <span id="yr"></span> Ziyrak · Buyurtma: <a href="https://t.me/ziyraksoat" style="color:#229ED9;font-weight:700">t.me/ziyraksoat</a><br>Mahsulot tibbiy davolash o‘rnini bosmaydi. Savollar bo‘yicha shifokor bilan maslahatlashing.</footer>
+
+<div class="bar" id="bar">
+  <div class="p"><small>Ziyrak bilakuzugi</small><b>500 000 so‘m</b></div>
+  <a class="btn" href="https://t.me/ziyraksoat" target="_blank" rel="noopener"><span class="ico"><svg><use href="#tg"/></svg></span>Buyurtma berish</a>
+</div>
+
+<script>
+/* ======================================================
+   MAHSULOT SURATLARI — assets/ papkasidagi fayllar, tartib bilan.
+   Yangi surat qo'shsangiz, shu ro'yxatga nomini yozing.
+   ====================================================== */
+const PHOTOS = ['assets/mahsulot-1.jpg', 'assets/mahsulot-2.jpg', 'assets/mahsulot-3.jpg'];
+const AUTOPLAY_MS = 3000;   // suratlar necha millisekundda almashadi
+
+const $ = s => document.querySelector(s);
+$('#yr').textContent = new Date().getFullYear();
+
+(() => {
+  const photos = PHOTOS;
+  if (!photos.length) return;                       // surat yo'q — chizma qoladi
+
+  const main = $('#main'), track = document.createElement('div');
+  track.className = 'track';
+  track.innerHTML = photos.map((src, k) => `<img src="${src}" alt="Ziyrak enurez signal bilakuzugi — ${k + 1}-surat"${k ? ' loading="lazy"' : ''}>`).join('');
+  $('#ph').replaceWith(track);
+  $('#finalImg').src = photos[0];
+  let cur = 0, timer = null, hover = false;
+  const restart = () => { clearInterval(timer); if (photos.length > 1) timer = setInterval(() => { if (!hover) show(cur + 1, true); }, AUTOPLAY_MS); };
+  const show = (i, auto) => {
+    cur = (i + photos.length) % photos.length;
+    track.style.transform = `translateX(-${cur * 100}%)`;
+    if (!auto) restart();                            // qo'lda almashtirilsa, taymer qaytadan boshlanadi
+    [...$('#thumbs').children].forEach((t, k) => t.classList.toggle('on', k === cur));
+    [...$('#dots').children].forEach((d, k) => d.classList.toggle('on', k === cur));
+  };
+  photos.forEach((src, k) => {
+    const b = document.createElement('button'); b.innerHTML = `<img src="${src}" alt="">`; b.onclick = () => show(k); $('#thumbs').appendChild(b);
+    $('#dots').appendChild(document.createElement('i'));
+  });
+  if (photos.length > 1) {
+    $('#prev').hidden = $('#next').hidden = false;
+    $('#prev').onclick = () => show(cur - 1); $('#next').onclick = () => show(cur + 1);
+    let x0 = null;                                   // telefonda surib almashtirish
+    main.addEventListener('touchstart', e => x0 = e.touches[0].clientX, {passive:true});
+    main.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) show(cur + (dx < 0 ? 1 : -1)); x0 = null; });
+    main.addEventListener('mouseenter', () => hover = true);   // sichqoncha ustida turganda to'xtaydi
+    main.addEventListener('mouseleave', () => hover = false);
+  }
+  show(0);
+})();
+
+/* pastki panel: asosiy tugma ekrandan chiqqanda ko'rinadi */
+new IntersectionObserver(([e]) => $('#bar').classList.toggle('show', !e.isIntersecting && e.boundingClientRect.top < 0)).observe($('#heroBtn'));
+</script>
+</body>
+</html>

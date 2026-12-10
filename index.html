@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ziyrak | Simsiz siydik signal soati — O‘zbekistonda birinchi</title>
+<meta name="description" content="Ziyrak aqlli soati: ilk tomchidayoq ogohlantiradi, bolangizga o‘zi uyg‘onishni o‘rgatadi. 14 kun ichida pulni qaytarish kafolati.">
+<link rel="icon" href="assets/logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://images.unsplash.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#AEC6EC;
+  --navy:#1B2F52;
+  --navy-2:#24406E;
+  --navy-3:#2E4F86;
+  --sky:#9DBDF5;
+  --accent:#FFC83D;
+  --ink:#121212;
+  --muted:rgba(18,18,18,.72);
+  --shadow:0 18px 40px -18px rgba(27,47,82,.45);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Poppins,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased;padding-bottom:70px}
+img{max-width:100%;display:block}
+a{color:inherit}
+button{font-family:inherit;cursor:pointer}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--navy);opacity:.8}
+.dark .eyebrow{color:var(--sky);opacity:1}
+h2.big{font-size:clamp(32px,4.6vw,52px);line-height:1.08;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+.dark h2.big{color:#fff}
+h2.big .hl{color:var(--navy-3)}
+.dark h2.big .hl{color:var(--sky)}
+.lead{font-size:16px;color:var(--muted);max-width:620px}
+.dark .lead{color:rgba(255,255,255,.78)}
+.center{text-align:center}
+.center .lead{margin-left:auto;margin-right:auto}
+section{padding:88px 0}
+.dark{background:var(--navy);color:#fff}
+svg.ic{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.photo{position:relative;border-radius:24px;overflow:hidden;box-shadow:var(--shadow);background:#c9d7ee}
+.photo img{width:100%;height:100%;object-fit:cover}
+
+/* Announcement */
+.announce{background:var(--bg);border-bottom:1px solid rgba(27,47,82,.12)}
+.announce ul{list-style:none;display:flex;justify-content:center;gap:48px;padding:10px 24px;font-size:13px;font-weight:600;color:var(--navy)}
+.announce li{display:flex;align-items:center;gap:8px}
+.announce svg{font-size:18px}
+
+/* Header */
+header.site{position:sticky;top:0;z-index:40;background:rgba(174,198,236,.94);backdrop-filter:blur(10px)}
+header.site .wrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:76px}
+header nav{display:flex;gap:6px;font-size:14px}
+header nav a{text-decoration:none;padding:6px 12px;border-radius:8px;font-weight:500}
+header nav a.active{background:var(--navy);color:#fff;font-weight:600}
+.logo{display:block;width:64px;height:64px;border-radius:50%;overflow:hidden;box-shadow:0 6px 16px rgba(27,47,82,.35)}
+.cart{justify-self:end;background:none;border:0;color:var(--navy);font-size:24px;position:relative;padding:6px}
+.cart .cnt{position:absolute;top:0;right:-2px;background:var(--navy);color:#fff;font-size:10px;border-radius:99px;min-width:16px;height:16px;display:grid;place-items:center;font-weight:700}
+.burger{display:none;background:none;border:0;font-size:26px;color:var(--navy)}
+
+/* Product */
+.product{padding:30px 0 64px}
+.product .grid{display:grid;grid-template-columns:1.08fr 1fr;gap:48px;align-items:start}
+.product .grid>*,.split>*,.calc>*,.modes-box>*{min-width:0}
+.gallery{position:sticky;top:96px}
+.stage{position:relative;aspect-ratio:1/1;border-radius:26px;overflow:hidden;background:var(--navy);box-shadow:var(--shadow)}
+.slide{position:absolute;inset:0;opacity:0;transition:opacity .5s ease;display:flex;flex-direction:column;justify-content:flex-end;padding:32px;color:#fff}
+.slide.on{opacity:1}
+.slide>img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.slide::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,20,40,.05) 35%,rgba(10,20,40,.78) 100%);z-index:1}
+.slide.s-logo::before{display:none}
+.slide>*:not(img.bg):not(.tag){position:relative;z-index:2}
+.slide .tag{position:absolute;top:22px;left:22px;background:#fff;color:var(--navy);font-size:13px;font-weight:600;padding:7px 14px;border-radius:99px;display:flex;align-items:center;gap:6px;z-index:3}
+.slide h3{font-size:clamp(26px,3.4vw,38px);line-height:1.1;font-weight:800;letter-spacing:-.01em;text-shadow:0 2px 14px rgba(0,0,0,.3)}
+.slide h3 span{color:var(--sky)}
+.slide p{font-size:14px;font-weight:600;opacity:.9;margin-top:8px}
+.badge14{position:absolute;top:22px;right:22px;width:92px;height:92px;border-radius:50%;background:#fff;color:var(--navy);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;border:4px solid var(--navy-2);box-shadow:0 8px 20px rgba(0,0,0,.25);z-index:5}
+.badge14 b{font-size:30px;font-weight:800}
+.badge14 small{font-size:11px;font-weight:700;text-align:center;line-height:1.15;margin-top:2px}
+.s-logo{padding:0}
+.s-logo img{width:100%;height:100%;object-fit:cover}
+.modes-mini{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.modes-mini div{background:rgba(27,47,82,.75);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:12px 14px;font-size:13px}
+.modes-mini b{display:block;font-size:15px}
+.mini-cmp{width:100%;border-collapse:collapse;font-size:13px;margin-top:14px;background:rgba(27,47,82,.82);backdrop-filter:blur(6px);border-radius:14px;overflow:hidden}
+.mini-cmp th{padding:9px 12px;text-align:left;font-size:12px;opacity:.75}
+.mini-cmp td{padding:9px 12px;border-top:1px solid rgba(255,255,255,.1)}
+.mini-cmp td:last-child{color:var(--sky);font-weight:700}
+.set-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.set-list span{background:#fff;color:var(--navy);font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:99px}
+.thumbs{display:flex;align-items:center;gap:10px;margin-top:14px}
+.thumbs button.nav{background:none;border:0;font-size:22px;color:var(--navy);padding:4px}
+.thumbs .list{display:flex;gap:10px;flex:1;overflow:auto;scrollbar-width:none}
+.thumb{flex:none;width:76px;height:76px;border-radius:14px;overflow:hidden;border:2px solid transparent;background:var(--navy);padding:0}
+.thumb.on{border-color:var(--navy);box-shadow:0 0 0 2px #fff inset}
+.thumb img{width:100%;height:100%;object-fit:cover}
+
+.info .pill-top{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--navy);border-radius:99px;padding:5px 12px;font-size:13px;font-weight:500;background:rgba(255,255,255,.35)}
+.info h1{font-size:32px;line-height:1.15;font-weight:700;margin:14px 0 6px;letter-spacing:-.01em}
+.rating{display:flex;align-items:center;gap:8px;font-size:15px}
+.stars{color:var(--navy);letter-spacing:2px}
+.info .sub{font-size:17px;margin:10px 0 16px}
+.bullets{display:flex;flex-direction:column;gap:8px;margin-bottom:22px}
+.bullets div{background:var(--navy);color:#fff;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:600;width:fit-content}
+.offer-title{text-align:center;font-size:14px;font-weight:600;color:var(--navy);margin-bottom:10px}
+.timer{background:var(--navy);color:#fff;text-align:center;border-radius:12px;padding:10px;font-weight:700;font-size:15px}
+.timer span{font-variant-numeric:tabular-nums}
+.bundles{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.bundle{position:relative;display:block;border:2px solid var(--navy);border-radius:16px;background:rgba(255,255,255,.35);padding:14px 16px;cursor:pointer;transition:.2s}
+.bundle input{position:absolute;opacity:0}
+.bundle .row{display:flex;align-items:center;gap:14px}
+.bundle .radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--navy);background:#fff;flex:none;display:grid;place-items:center}
+.bundle .ph{width:52px;height:52px;border-radius:10px;background:#fff;display:grid;place-items:center;flex:none;overflow:hidden}
+.bundle .ph img{width:100%;height:100%;object-fit:cover}
+.bundle .t{flex:1}
+.bundle .t b{font-size:16px;font-weight:600;display:block}
+.bundle .t small{font-size:12.5px;opacity:.8}
+.bundle .save{display:inline-block;background:var(--navy);color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:2px 8px;margin:2px 0}
+.bundle .pr{text-align:right}
+.bundle .pr b{font-size:18px;font-weight:600;display:block;white-space:nowrap}
+.bundle .pr s{font-size:13px;opacity:.6;white-space:nowrap}
+.bundle .best{position:absolute;top:-12px;right:14px;background:var(--navy);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:6px}
+.bundle.sel{background:var(--navy);color:#fff}
+.bundle.sel .radio{border-color:#fff}
+.bundle.sel .radio::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--navy)}
+.bundle.sel .save{background:#fff;color:var(--navy)}
+.bundle.sel .best{background:#fff;color:var(--navy)}
+.bundle .extras{display:none;margin-top:14px;flex-direction:column;gap:8px}
+.bundle.sel .extras{display:flex}
+.bundle .item{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700}
+.bundle .item .ph{width:40px;height:40px;font-size:20px}
+.bundle .item .free{color:var(--accent)}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:0;background:var(--navy);color:#fff;font-weight:700;font-size:18px;letter-spacing:.02em;border-radius:13px;padding:17px 20px;margin-top:18px;text-transform:uppercase;box-shadow:0 10px 24px -10px rgba(27,47,82,.8);transition:transform .15s}
+.cta:hover{transform:translateY(-2px)}
+.cta:disabled{opacity:.6;cursor:wait}
+.cta.light{background:#fff;color:var(--navy);width:auto;padding:16px 28px;font-size:15px;border-radius:99px}
+.trust{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 22px;margin-top:14px;font-size:13px;font-weight:500}
+.trust span{display:flex;align-items:center;gap:6px}
+.pay{display:flex;justify-content:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+.pay span{background:#fff;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:800;letter-spacing:.02em}
+.quote{margin-top:22px;background:rgba(255,255,255,.45);border-radius:16px;padding:18px 20px;font-size:14.5px}
+.quote .who{display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:600;font-size:13px}
+.quote .who img{width:36px;height:36px;border-radius:50%;object-fit:cover}
+.mini-faq{margin-top:18px;display:flex;flex-direction:column;gap:10px}
+
+/* accordion */
+.acc{background:var(--navy);color:#fff;border-radius:12px;overflow:hidden}
+.acc summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;font-weight:600;font-size:14.5px;cursor:pointer}
+.acc summary::-webkit-details-marker{display:none}
+.acc summary .n{width:24px;height:24px;border-radius:50%;background:#fff;color:var(--navy);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.acc summary .pl{margin-left:auto;width:24px;height:24px;border-radius:50%;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:700;transition:transform .2s;flex:none}
+.acc[open] summary .pl{transform:rotate(45deg)}
+.acc .body{padding:0 16px 16px 50px;font-size:14px;opacity:.88}
+
+/* Marquee */
+.marquee{background:var(--navy);color:#fff;overflow:hidden;padding:14px 0}
+.marquee .track{display:flex;width:max-content;animation:mq 32s linear infinite}
+.marquee span{display:flex;align-items:center;gap:12px;font-weight:700;font-size:14px;letter-spacing:.04em;padding:0 22px;white-space:nowrap}
+.marquee span::before{content:"✦";color:var(--sky)}
+@keyframes mq{to{transform:translateX(-50%)}}
+
+/* Problem */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.checks{list-style:none;display:flex;flex-direction:column;gap:14px;margin:18px 0 22px}
+.checks li{display:flex;gap:12px;align-items:flex-start;font-weight:600;font-size:15.5px}
+.checks li i{width:22px;height:22px;border-radius:50%;background:var(--navy);flex:none;margin-top:2px;display:grid;place-items:center}
+.checks li i::after{content:"";width:7px;height:7px;background:#fff;border-radius:50%}
+.note-soft{font-size:15px;font-style:italic;color:var(--navy)}
+.problem .photo{aspect-ratio:1/1}
+
+/* Why */
+.why .reasons{display:flex;flex-direction:column;gap:18px;margin-top:24px}
+.why .reasons div{display:flex;gap:14px}
+.why .reasons .ok{width:26px;height:26px;border-radius:50%;background:var(--sky);color:var(--navy);display:grid;place-items:center;flex:none;font-size:14px}
+.why .reasons b{display:block;font-size:16px}
+.why .reasons p{font-size:14px;opacity:.75}
+.why .foot{margin-top:26px;font-size:13px;opacity:.65;border-top:1px solid rgba(255,255,255,.15);padding-top:16px}
+.why .photo{aspect-ratio:4/4.8}
+.why .photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(27,47,82,.25),rgba(27,47,82,.05) 40%,rgba(27,47,82,.55))}
+.why .signal{position:absolute;inset:0;z-index:2;width:100%;height:100%}
+.why .signal path{fill:none;stroke:#cfe6ff;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 6px #7fc0ff);stroke-dasharray:10 12;animation:dash 1.4s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-44}}
+.why .signal circle{fill:#cfe6ff;filter:drop-shadow(0 0 10px #7fc0ff)}
+
+/* Steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:40px}
+.step{background:#fff;border-radius:22px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.step .pic{aspect-ratio:1/0.9;overflow:hidden;background:#c9d7ee}
+.step .pic img{width:100%;height:100%;object-fit:cover;transition:transform .6s}
+.step:hover .pic img{transform:scale(1.04)}
+.step .tx{padding:20px 22px 24px}
+.step .no{width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;margin-bottom:12px}
+.step h3{font-size:18px;font-weight:700;margin-bottom:6px}
+.step p{font-size:14px;color:var(--muted)}
+.tip{margin-top:28px;background:rgba(255,255,255,.55);border:1.5px dashed var(--navy);border-radius:16px;padding:16px 20px;font-size:14.5px}
+
+/* Modes */
+.modes-box{margin-top:40px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:28px;padding:44px;display:grid;grid-template-columns:1fr 1.1fr;gap:44px;align-items:center}
+.watch-wrap{display:grid;place-items:center;position:relative;min-height:340px}
+.watch{width:190px;position:relative}
+.watch .band{width:120px;height:80px;margin:0 auto;background:#9DBDF5;border-radius:18px}
+.watch .body{width:190px;height:200px;background:#e6eefc;border-radius:46px;margin:-10px 0;position:relative;z-index:2;display:grid;place-items:center;box-shadow:0 20px 40px rgba(0,0,0,.35)}
+.watch .screen{width:150px;height:160px;border-radius:36px;background:#0b1220;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff}
+.watch .screen .ico{opacity:.25;transition:.3s;width:30px;height:30px}
+.watch .screen .ico.act{opacity:1;color:var(--accent)}
+.watch .side{position:absolute;right:-8px;top:80px;width:10px;height:40px;background:#c7d6f2;border-radius:4px}
+.watch.ring .body{animation:shake .14s linear infinite}
+.watch.beep .screen .ico.act{animation:blink .5s ease infinite}
+.waves{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center}
+.waves i{position:absolute;width:220px;height:220px;border-radius:50%;border:2px solid var(--accent);opacity:0;animation:wave 1.6s ease-out infinite}
+.waves i:nth-child(2){animation-delay:.5s}.waves i:nth-child(3){animation-delay:1s}
+.waves.off i{animation:none}
+@keyframes wave{from{transform:scale(.7);opacity:.7}to{transform:scale(1.5);opacity:0}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px) rotate(-1deg)}75%{transform:translateX(3px) rotate(1deg)}}
+@keyframes blink{50%{opacity:.25}}
+.switch{display:flex;background:rgba(255,255,255,.1);border-radius:99px;padding:5px;margin:14px 0 18px}
+.switch button{flex:1;border:0;background:none;color:#fff;padding:12px;border-radius:99px;font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
+.switch button.on{background:#fff;color:var(--navy)}
+.mode-desc{font-size:15.5px;opacity:.88;min-height:72px}
+.why-order{margin-top:20px;background:rgba(255,255,255,.08);border-radius:18px;padding:20px}
+.why-order h4{font-size:16px;margin-bottom:12px}
+.why-order .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.why-order .two div{background:rgba(255,255,255,.08);border-radius:12px;padding:12px;font-size:13px;display:flex;gap:10px}
+.why-order .two .n{width:22px;height:22px;border-radius:50%;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.why-order p{font-size:13px;opacity:.75;margin-top:12px}
+
+/* Night */
+.night{background:linear-gradient(180deg,var(--navy) 0%,#13223f 100%);overflow:hidden}
+.phone{background:linear-gradient(180deg,#24406e,#1a305a);border:1px solid rgba(255,255,255,.15);border-radius:32px;padding:22px;box-shadow:0 40px 80px -20px rgba(0,0,0,.6);max-width:420px;margin-left:auto;width:100%}
+.phone .top{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;letter-spacing:.1em;opacity:.8;margin-bottom:16px}
+.phone .dot{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 10px #4ade80}
+.ev{display:flex;gap:12px;align-items:flex-start;background:rgba(255,255,255,.07);border-radius:16px;padding:14px;margin-bottom:10px;opacity:0;transform:translateY(14px);transition:.5s ease}
+.ev.show{opacity:1;transform:none}
+.ev .ic2{width:38px;height:38px;border-radius:12px;background:rgba(157,189,245,.2);display:grid;place-items:center;font-size:18px;flex:none}
+.ev b{font-size:14.5px;display:block}
+.ev small{font-size:12.5px;opacity:.7}
+.ev time{margin-left:auto;font-size:12px;font-weight:700;opacity:.7;font-variant-numeric:tabular-nums}
+.phone .foot{text-align:center;font-size:11.5px;opacity:.55;margin-top:10px}
+
+/* Photo strip */
+.strip{overflow:hidden;margin-top:40px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.strip .track{display:flex;gap:18px;width:max-content;animation:mq 60s linear infinite}
+.strip:hover .track{animation-play-state:paused}
+.strip figure{flex:none;width:240px;aspect-ratio:240/318;border-radius:22px;overflow:hidden;position:relative;box-shadow:var(--shadow)}
+.strip figure img{width:100%;height:100%;object-fit:cover}
+.strip figcaption{position:absolute;left:0;right:0;bottom:0;padding:40px 16px 14px;background:linear-gradient(transparent,rgba(10,20,40,.75));color:#fff;font-weight:600;font-size:14px}
+
+/* Timeline */
+.tl{position:relative;margin-top:50px}
+.tl::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:rgba(255,255,255,.2);transform:translateX(-50%)}
+.tl .row{display:grid;grid-template-columns:1fr 60px 1fr;align-items:start;margin-bottom:34px}
+.tl .card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);border-radius:20px;padding:22px 24px;opacity:0;transform:translateY(24px);transition:.6s ease}
+.tl .card.show{opacity:1;transform:none}
+.tl .row:nth-child(even) .card{grid-column:3}
+.tl .row:nth-child(even) .node{grid-column:2;grid-row:1}
+.tl .node{grid-column:2;justify-self:center;width:40px;height:40px;border-radius:50%;background:var(--navy);border:2px solid var(--sky);display:grid;place-items:center;font-weight:700;position:relative;z-index:2}
+.tl .wk{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.1em;border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:3px 10px;margin-bottom:8px}
+.tl h3{font-size:20px;margin-bottom:8px}
+.tl ul{padding-left:18px;font-size:14px;opacity:.85;display:flex;flex-direction:column;gap:4px}
+
+/* Compare (namunadagidek: to'q panel, katakchalar) */
+.cmp{margin-top:40px;background:var(--navy);color:#fff;border-radius:28px;padding:22px;box-shadow:var(--shadow);overflow-x:auto}
+.cmp .g{display:grid;grid-template-columns:.8fr 1fr 1fr;gap:10px;min-width:560px}
+.cmp .h{border-radius:18px;padding:18px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.cmp .h.bez{background:rgba(255,255,255,.06);opacity:.8}
+.cmp .h.zy{background:var(--bg);color:var(--navy)}
+.cmp .h .imgs{display:flex;gap:8px}
+.cmp .h .imgs img{width:58px;height:58px;border-radius:50%;object-fit:cover;filter:grayscale(.4);opacity:.75}
+.cmp .h.zy img{width:64px;height:64px;border-radius:50%}
+.cmp .lbl{display:flex;align-items:center;font-size:11.5px;font-weight:700;letter-spacing:.08em;opacity:.75;padding-left:8px}
+.cmp .c{border-radius:12px;padding:12px 14px;font-size:14px;display:flex;align-items:center;gap:10px}
+.cmp .c.n{background:rgba(255,255,255,.06);color:rgba(255,255,255,.7)}
+.cmp .c.y{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);font-weight:600}
+.cmp .x{width:20px;height:20px;border-radius:50%;background:rgba(231,76,60,.25);color:#ff8a80;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none}
+.cmp .v{width:20px;height:20px;border-radius:50%;background:#fff;color:var(--navy);display:grid;place-items:center;font-size:11px;font-weight:800;flex:none}
+
+/* Calc */
+.calc{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.calc .photo{aspect-ratio:1/1}
+.calc .panel{background:var(--bg);color:var(--ink);border-radius:26px;padding:26px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);margin-top:22px}
+.calc label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.calc input{width:100%;border:0;border-radius:12px;padding:13px 14px;font-family:inherit;font-size:16px;font-weight:600;background:#fff;color:var(--navy)}
+.calc .fields{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:12px;align-items:end}
+.calc .out{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.calc .out div{background:#fff;border-radius:16px;padding:14px 16px}
+.calc .out small{font-size:11px;font-weight:700;letter-spacing:.1em;opacity:.65}
+.calc .out b{display:block;font-size:24px;font-weight:800;color:var(--navy)}
+.calc .out .y{background:var(--navy);color:#fff}
+.calc .out .y b{color:#fff}
+.calc .vs{margin-top:14px;display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.6);border-radius:14px;padding:12px 16px;font-weight:600;font-size:14px}
+.calc .vs b{font-size:18px;color:var(--navy)}
+.calc .fine{font-size:12px;opacity:.65;margin-top:10px}
+
+/* Results */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:40px}
+.stat{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:30px 26px;text-align:center}
+.ring{width:130px;height:130px;margin:0 auto 18px;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:10}
+.ring .bgc{stroke:rgba(255,255,255,.12)}
+.ring .fg{stroke:var(--sky);stroke-linecap:round;stroke-dasharray:345.4;stroke-dashoffset:345.4;transition:stroke-dashoffset 1.6s ease}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;font-weight:800}
+.stat p{font-size:14.5px;opacity:.82}
+.happy{text-align:center;margin-top:30px;font-size:15px}
+.happy b{font-size:24px;font-weight:800}
+
+/* Reviews */
+.reviews{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:34px 4px 10px;scrollbar-width:none}
+.review{scroll-snap-align:start;flex:0 0 min(360px,85%);background:#fff;color:var(--ink);border-radius:22px;overflow:hidden;box-shadow:0 20px 40px -20px rgba(0,0,0,.5);display:flex;flex-direction:column}
+.review .pic{aspect-ratio:4/3.6;overflow:hidden}
+.review .pic img{width:100%;height:100%;object-fit:cover}
+.review .tx{padding:20px 22px 22px;display:flex;flex-direction:column;gap:12px;flex:1}
+.review p{font-size:14.5px;flex:1}
+.review .who{display:flex;align-items:center;gap:10px;font-weight:700}
+.review .who small{display:block;font-weight:500;font-size:12px;color:var(--muted)}
+.review .ver{margin-left:auto;font-size:11px;font-weight:700;color:#1a7f37;background:#e6f6ea;border-radius:99px;padding:3px 9px}
+.rv-nav{display:flex;gap:10px;justify-content:center;margin-top:18px}
+.rv-nav button{width:46px;height:46px;border-radius:50%;border:0;background:#fff;color:var(--navy);font-size:20px;font-weight:700}
+.orig{text-align:center;margin-top:26px;font-size:14px;font-weight:600;opacity:.8}
+
+/* Final CTA */
+.final .split{grid-template-columns:1.1fr 1fr}
+.final .photo{aspect-ratio:1/1;box-shadow:0 40px 80px -30px rgba(0,0,0,.6)}
+.final p{margin-top:16px;font-size:16px;opacity:.82}
+.final .cta{margin-top:30px}
+.final .trust{justify-content:flex-start;opacity:.75;margin-top:24px}
+
+/* FAQ */
+.faq .list{max-width:820px;margin:36px auto 0;display:flex;flex-direction:column;gap:12px}
+.faq .acc summary{padding:18px 20px;font-size:16px}
+.faq .acc .body{padding:0 20px 20px 56px;font-size:15px}
+
+/* Footer */
+footer{background:var(--navy);color:#fff;padding:56px 0 30px}
+footer .cols{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:40px}
+footer .brand{display:flex;align-items:center;gap:14px}
+footer .brand img{width:58px;height:58px;border-radius:50%}
+footer h4{font-size:14px;margin-bottom:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+footer a{display:block;text-decoration:none;opacity:.85;font-size:14.5px;margin-bottom:8px}
+footer p{font-size:14px;opacity:.75}
+footer .copy{border-top:1px solid rgba(255,255,255,.12);margin-top:40px;padding-top:20px;font-size:13px;opacity:.6;text-align:center}
+
+/* Sticky bar */
+.sticky{position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(174,198,236,.96);backdrop-filter:blur(10px);border-top:1px solid rgba(27,47,82,.15);transform:translateY(100%);transition:transform .3s}
+.sticky.show{transform:none}
+.sticky .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:14px}
+.sticky .p{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:500}
+.sticky .p img{width:40px;height:40px;border-radius:8px}
+.sticky .p b{font-weight:700}
+.sticky button{border:0;background:var(--navy);color:#fff;font-weight:700;padding:12px 24px;border-radius:10px;font-size:14px}
+
+/* Modals */
+.modal{position:fixed;inset:0;z-index:100;background:rgba(10,20,40,.6);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:16px}
+.modal.open{display:flex}
+.modal .box{background:var(--bg);border-radius:24px;max-width:520px;width:100%;padding:26px;position:relative;box-shadow:0 40px 80px rgba(0,0,0,.4);max-height:94vh;overflow:auto}
+.modal .x{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;border:0;background:#fff;color:var(--navy);font-size:20px;z-index:3}
+.modal h3{font-size:22px;margin-bottom:4px;padding-right:40px}
+.modal .sum{background:#fff;border-radius:14px;padding:12px 14px;margin:14px 0 4px;display:flex;justify-content:space-between;gap:10px;font-weight:600;font-size:14px}
+.modal .f2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.modal label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}
+.modal label i{color:#b42318;font-style:normal}
+.modal input,.modal select,.modal textarea{width:100%;border:2px solid transparent;border-radius:12px;padding:12px 14px;font-family:inherit;font-size:15px;background:#fff;color:var(--ink)}
+.modal textarea{resize:vertical;min-height:70px}
+.modal input:focus,.modal select:focus,.modal textarea:focus{outline:none;border-color:var(--navy)}
+.modal .bad{border-color:#d92d20 !important}
+.modal .qty{display:flex;align-items:center;background:#fff;border-radius:12px;overflow:hidden}
+.modal .qty button{border:0;background:none;width:44px;height:46px;font-size:20px;font-weight:700;color:var(--navy)}
+.modal .qty input{text-align:center;border:0;padding:12px 0}
+.modal .ok{text-align:center;padding:16px 0}
+.modal .ok .big{font-size:56px}
+.modal .err{color:#b42318;font-size:13px;margin-top:10px;display:none}
+.modal .legal{font-size:12px;opacity:.65;text-align:center;margin-top:10px}
+/* promo popup */
+.promo .box{max-width:760px;padding:0;display:grid;grid-template-columns:1fr 1fr;overflow:hidden}
+.promo .side-img{min-height:100%;background:#c9d7ee}
+.promo .side-img img{width:100%;height:100%;object-fit:cover}
+.promo .inner{padding:34px 28px;text-align:center}
+.promo .inner h3{padding:0;font-size:15px;font-weight:600}
+.promo .inner .pct{font-size:28px;font-weight:800;line-height:1.1;margin:4px 0 10px}
+.promo .tm{font-size:36px;font-weight:800;color:var(--navy);margin:8px 0 4px;font-variant-numeric:tabular-nums}
+.promo .tm small{font-size:12px;font-weight:700;margin:0 4px}
+.promo .no{background:none;border:0;text-decoration:underline;font-size:13px;margin-top:10px;color:var(--navy)}
+.promo .code{display:inline-block;background:#fff;border:2px dashed var(--navy);border-radius:12px;padding:10px 18px;font-size:22px;font-weight:800;letter-spacing:.1em;margin:12px 0}
+
+.help{position:fixed;left:18px;bottom:84px;z-index:45;width:46px;height:46px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;text-decoration:none;box-shadow:0 10px 20px rgba(0,0,0,.25)}
+
+.rv{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s ease}
+.rv.show{opacity:1;transform:none}
+
+@media (max-width:960px){
+  .product .grid,.split,.calc,.modes-box,.final .split{grid-template-columns:1fr}
+  .gallery{position:relative;top:0}
+  .steps,.stats{grid-template-columns:1fr}
+  .phone{margin:0 auto}
+  .modes-box{padding:26px}
+  footer .cols{grid-template-columns:1fr}
+  .tl::before{left:20px}
+  .tl .row,.tl .row:nth-child(even){grid-template-columns:40px 1fr;gap:16px}
+  .tl .row .node,.tl .row:nth-child(even) .node{grid-column:1;grid-row:1}
+  .tl .row .card,.tl .row:nth-child(even) .card{grid-column:2;grid-row:1}
+  .problem .photo,.calc .photo{order:-1}
+}
+@media (max-width:720px){
+  section{padding:64px 0}
+  .wrap{padding:0 16px}
+  .announce ul{gap:0;justify-content:flex-start;overflow:hidden;font-size:12px}
+  .announce li{flex:0 0 100%;justify-content:center;display:none}
+  .announce li.on{display:flex}
+  header nav{display:none}
+  header nav.open{display:flex;position:absolute;top:76px;left:0;right:0;flex-direction:column;background:var(--bg);padding:10px 16px 16px;box-shadow:0 10px 20px rgba(0,0,0,.1)}
+  .burger{display:block}
+  .info h1{font-size:26px}
+  .slide{padding:22px}
+  .slide .tag{top:16px;left:16px;font-size:11.5px;padding:6px 11px;max-width:calc(100% - 112px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .badge14{top:14px;right:14px}
+  .badge14{width:76px;height:76px}.badge14 b{font-size:24px}.badge14 small{font-size:10px}
+  .why-order .two{grid-template-columns:1fr}
+  .calc .fields,.calc .out{grid-template-columns:1fr}
+  .sticky .p span.t{display:none}
+  .bundle{padding:12px}
+  .bundle .row{gap:10px}
+  .bundle .row>.ph{display:none}
+  .bundle .t b,.bundle .pr b{font-size:15px}
+  .bundle .pr s{font-size:11.5px}
+  .bundle .item{font-size:12px}
+  .cta{font-size:15px}
+  .help{width:40px;height:40px;font-size:17px}
+  .strip figure{width:190px}
+  .modal .f2{grid-template-columns:1fr}
+  .promo .box{grid-template-columns:1fr}
+  .promo .side-img{height:170px;min-height:0}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-diamond" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l4-6 4 6z"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/><path d="m9 11 2 2 4-4"/></symbol>
+  <symbol id="i-heartsm" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 7h12l1 14H5z"/><path d="M9 7a3 3 0 0 1 6 0"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+  <symbol id="i-vib" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 8v8M20 8v8M1 10v4M23 10v4"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+</svg>
+
+<div class="announce">
+  <ul id="ann">
+    <li class="on"><svg class="ic"><use href="#i-diamond"/></svg>Ziyrak bilan ongli tunlar sari</li>
+    <li><svg class="ic"><use href="#i-box"/></svg>Xavfsiz xarid va to‘lov</li>
+    <li><svg class="ic"><use href="#i-heart"/></svg>Ota-onalar uchun maxsus yordam xizmati</li>
+  </ul>
+</div>
+
+<header class="site">
+  <div class="wrap">
+    <div style="display:flex;align-items:center">
+      <button class="burger" id="burger" aria-label="Menyu"><svg class="ic"><use href="#i-menu"/></svg></button>
+      <nav id="nav">
+        <a href="#top">Bosh sahifa</a>
+        <a href="#top" class="active">Ziyrak aqlli soati</a>
+        <a href="#aloqa">Aloqa</a>
+      </nav>
+    </div>
+    <a href="#top" class="logo"><img src="assets/logo.webp" alt="Ziyrak"></a>
+    <button class="cart" onclick="openOrder('savat')" aria-label="Savat"><svg class="ic"><use href="#i-bag"/></svg><span class="cnt" id="cartCnt">0</span></button>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ============ MAHSULOT ============ -->
+<section class="product">
+  <div class="wrap grid">
+    <div class="gallery">
+      <div class="stage" id="stage">
+        <div class="badge14"><b>14</b><small>kun<br>pul qaytarish</small></div>
+
+        <div class="slide on">
+          <img class="bg" src="https://images.unsplash.com/photo-1657664057995-df654eb2bc57?auto=format&fit=crop&w=1000&h=1000&q=75" alt="Ota va qizi uxlashdan oldin soatni taqishmoqda">
+          <div class="tag">💧 Ilk tomchidayoq ogohlantiradi</div>
+          <h3>Quruq tonglarga<br><span>birga ilk qadam</span></h3>
+          <p>750+ oilaning tanlovi</p>
+        </div>
+
+        <div class="slide">
+          <img class="bg" src="https://images.unsplash.com/photo-1713942590312-60ecd933b4af?auto=format&fit=crop&w=1000&h=1000&q=75" alt="Quruq tongda yostiq jangi">
+          <div class="tag">☀️ Quruq tong = baxtli tong</div>
+          <h3>Nam choyshab o‘rniga<br><span>yostiq jangi</span></h3>
+          <p>Kir emas, kulgi to‘planadi.</p>
+        </div>
+
+        <div class="slide">
+          <img class="bg" src="https://images.unsplash.com/photo-1434494817513-cc112a976e36?auto=format&fit=crop&w=1000&h=1000&q=75" alt="Soatning yon tugmasi yaqindan">
+          <div class="tag">🔔 Ikki rejim</div>
+          <h3>Avval ovoz,<br><span>keyin tebranish</span></h3>
+          <p>Rejim soatning yon tugmasidan tanlanadi</p>
+          <div class="modes-mini">
+            <div><b>1 · Ovoz</b>Siz ham eshitasiz, yonida bo‘lasiz</div>
+            <div><b>2 · Tebranish</b>U o‘zi sezadi, o‘zi turadi</div>
+          </div>
+        </div>
+
+        <div class="slide">
+          <img class="bg" src="https://images.unsplash.com/photo-1692576855758-318a1fa8ff6d?auto=format&fit=crop&w=1000&h=1000&q=75" alt="Taglik va choyshablar yonida Ziyrak">
+          <div class="tag">⚖️ Taqqoslang</div>
+          <h3>Taglik yashiradi,<br><span>Ziyrak sezdiradi</span></h3>
+          <table class="mini-cmp">
+            <tr><th></th><th>Taglik va kleyonka</th><th>Ziyrak</th></tr>
+            <tr><td>Nima qiladi?</td><td>Namlikni yashiradi</td><td>Ilk tomchida ogohlantiradi</td></tr>
+            <tr><td>Uyg‘onishga o‘rgatadimi?</td><td>Yo‘q</td><td>Ha, har kecha</td></tr>
+            <tr><td>Xarajat</td><td>Har oy qaytadan</td><td>Bir marta olinadi</td></tr>
+          </table>
+        </div>
+
+        <div class="slide">
+          <img class="bg" src="https://images.unsplash.com/photo-1523951778169-4cb35545bfa2?auto=format&fit=crop&w=1000&h=1000&q=75" alt="Quruq tun to‘plami to‘shak ustida">
+          <div class="tag">🎁 Quruq tun to‘plami</div>
+          <h3>Bir qutida<br><span>quruq tunlar</span></h3>
+          <div class="set-list"><span>Ziyrak soati</span><span>Klips sensor</span><span>Tungi chiroq</span><span>Suv o‘tkazmaydigan choyshab</span><span>Mukofot stikerlari</span></div>
+        </div>
+
+        <div class="slide s-logo"><img src="assets/logo.webp" alt="Ziyrak aqlli soati va namlik sensori"></div>
+      </div>
+      <div class="thumbs">
+        <button class="nav" data-dir="-1" aria-label="Oldingi">‹</button>
+        <div class="list" id="thumbs">
+          <button class="thumb on"><img src="https://images.unsplash.com/photo-1657664057995-df654eb2bc57?auto=format&fit=crop&w=160&h=160&q=60" alt=""></button>
+          <button class="thumb"><img src="https://images.unsplash.com/photo-1713942590312-60ecd933b4af?auto=format&fit=crop&w=160&h=160&q=60" alt=""></button>
+          <button class="thumb"><img src="https://images.unsplash.com/photo-1434494817513-cc112a976e36?auto=format&fit=crop&w=160&h=160&q=60" alt=""></button>
+          <button class="thumb"><img src="https://images.unsplash.com/photo-1692576855758-318a1fa8ff6d?auto=format&fit=crop&w=160&h=160&q=60" alt=""></button>
+          <button class="thumb"><img src="https://images.unsplash.com/photo-1523951778169-4cb35545bfa2?auto=format&fit=crop&w=160&h=160&q=60" alt=""></button>
+          <button class="thumb"><img src="assets/logo.webp" alt=""></button>
+        </div>
+        <button class="nav" data-dir="1" aria-label="Keyingi">›</button>
+      </div>
+    </div>
+
+    <div class="info">
+      <span class="pill-top"><svg class="ic"><use href="#i-heartsm"/></svg> 750+ oilaning tanlovi</span>
+      <h1>Ziyrak aqlli siydik soati</h1>
+      <div class="rating"><b>4.8</b><span class="stars">★★★★★</span><span>103 ta baho</span></div>
+      <p class="sub">Bolangiz o‘zi uyg‘onsin, tonglar quruq boshlansin.</p>
+      <div class="bullets">
+        <div>🔔 Avval ovoz, keyin tebranish bilan o‘rgatadi</div>
+        <div>💦 Ilk tomchini sezadi, darhol xabar beradi</div>
+        <div>🚽 Qo‘rqitmasdan uyg‘otadi, hojatxonaga yo‘naltiradi</div>
+        <div>🌙 Har kecha biroz quruqroq — doimiy odat</div>
+      </div>
+
+      <p class="offer-title">🎁 Quruq tunga eng oson yo‘l</p>
+      <div class="timer">Chegirma <span id="cd">2k 00:00:00</span> dan so‘ng tugaydi</div>
+
+      <div class="bundles" id="bundles">
+        <label class="bundle" data-name="Faqat aqlli soat" data-price="399000">
+          <input type="radio" name="b" value="1">
+          <div class="row">
+            <span class="radio"></span>
+            <span class="ph"><img src="assets/logo.webp" alt=""></span>
+            <span class="t"><b>Faqat aqlli soat</b><small>1 dona Ziyrak soati (+ yetkazib berish)</small></span>
+            <span class="pr"><b>399 000 so‘m</b><s>599 000 so‘m</s></span>
+          </div>
+        </label>
+
+        <label class="bundle sel" data-name="Quruq tun to‘plami" data-price="549000">
+          <span class="best">Eng foydali</span>
+          <input type="radio" name="b" value="2" checked>
+          <div class="row">
+            <span class="radio"></span>
+            <span class="t"><b>Quruq tun to‘plami</b><span class="save">TEJASH 250 000 SO‘M</span><br><small>Ziyrak soati + sovg‘alar</small></span>
+            <span class="pr"><b>549 000 so‘m</b><s>799 000 so‘m</s></span>
+          </div>
+          <div class="extras">
+            <div class="item"><span class="ph"><img src="assets/logo.webp" alt=""></span>Ziyrak aqlli siydik soati</div>
+            <div class="item"><span class="ph">📘</span><span><span class="free">🎁 BEPUL</span> QURUQ TUN QO‘LLANMASI (PDF)</span></div>
+            <div class="item"><span class="ph">🚚</span><span><span class="free">🎁 BEPUL</span> YETKAZIB BERISH</span></div>
+            <div class="item"><span class="ph">💡</span><span><span class="free">🎁 BEPUL</span> HARAKAT SENSORLI TUNGI CHIROQ</span></div>
+            <div class="item"><span class="ph">🛏️</span><span><span class="free">🎁 BEPUL</span> SUV O‘TKAZMAYDIGAN CHOYSHAB</span></div>
+            <div class="item"><span class="ph">⭐</span><span><span class="free">🎁 BEPUL</span> QURUQ TUN MUKOFOT STIKERLARI</span></div>
+          </div>
+        </label>
+      </div>
+
+      <button class="cta" onclick="openOrder('asosiy tugma')">Quruq tun mashg‘ulotini boshlash</button>
+      <div class="trust">
+        <span><svg class="ic"><use href="#i-undo"/></svg>14 kun pul qaytarish</span>
+        <span><svg class="ic"><use href="#i-shield"/></svg>Xavfsiz to‘lov</span>
+        <span><svg class="ic"><use href="#i-truck"/></svg>Kuzatiladigan yetkazish</span>
+      </div>
+      <div class="pay"><span style="color:#00a2e0">Click</span><span style="color:#33cccc">Payme</span><span style="color:#1a7f37">Naqd pul</span><span style="color:#1B2F52">Uzcard</span><span style="color:#e4572e">Humo</span></div>
+
+      <!-- NAMUNA SHARH: haqiqiy mijoz sharhi bilan almashtiring -->
+      <div class="quote">
+        “Har hafta choyshab va ko‘rpa yuvishdan meni qutqargan narsa! Qizimga juda katta yordam berdi, hammaga tavsiya qilaman.”
+        <div class="who"><img src="https://images.unsplash.com/photo-1752652010791-3a4fdf86aa58?auto=format&fit=crop&w=80&h=80&q=60" alt="">Dilnoza M. <span class="stars" style="font-size:12px">★★★★★</span></div>
+      </div>
+
+      <div class="mini-faq">
+        <details class="acc"><summary><span class="n">1</span>Qutida nimalar bor?<span class="pl">+</span></summary><div class="body">Ziyrak bilakuzuk soati, simsiz klips-sensor, USB quvvatlash kabeli va o‘zbek tilidagi qo‘llanma. “Quruq tun to‘plami”da qo‘shimcha ravishda tungi chiroq, suv o‘tkazmaydigan choyshab, mukofot stikerlari va PDF qo‘llanma bor.</div></details>
+        <details class="acc"><summary><span class="n">2</span>Qaysi yoshdagi bolalar uchun mos?<span class="pl">+</span></summary><div class="body">Odatda 5 yoshdan katta bolalar uchun tavsiya etiladi. Soat tasmasi sozlanadi, shuning uchun o‘smirlar ham bemalol taqib yurishi mumkin.</div></details>
+        <details class="acc"><summary><span class="n">3</span>Ziyrak soati nurlanish chiqaradimi?<span class="pl">+</span></summary><div class="body">Soat va sensor orasidagi aloqa juda past quvvatli simsiz signal orqali ishlaydi — kundalik ishlatiladigan pultlar darajasida. Bola uchun xavfsiz.</div></details>
+        <details class="acc"><summary><span class="n">4</span>Soat yoki klipsni yuvish mumkinmi?<span class="pl">+</span></summary><div class="body">Suvga botirmang. Har ishlatishdan so‘ng klips sensorining uchini nam salfetka bilan artib, quriting. Soatni yumshoq mato bilan tozalang.</div></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="marquee"><div class="track" id="mq">
+  <span>ILK TOMCHIDA OGOHLANTIRADI</span><span>OVOZ YOKI TEBRANISH</span><span>BILAKDA YENGIL SOAT</span><span>SIMSIZ KLIPS SENSOR</span><span>TAQ, ULA, TAYYOR</span><span>HAR KECHA QAYTA ISHLATILADI</span>
+</div></div>
+
+<!-- ============ MUAMMO ============ -->
+<section class="problem">
+  <div class="wrap split">
+    <div class="photo rv"><img loading="lazy" src="https://images.unsplash.com/photo-1752652012439-34b55e8b57a2?auto=format&fit=crop&w=900&h=900&q=75" alt="Ona va bolasi nam to‘shak yonida"></div>
+    <div class="rv">
+      <h2 class="big">Har tong o‘sha choyshab,<br><span class="hl">o‘sha kir yuvish mashinasi.</span></h2>
+      <p class="lead" style="margin-top:14px">Tunda turishlar, nam pijamalar, ertalab bolangizning uyalgan nigohi. Bu charchoq faqat sizniki emas — uniki ham.</p>
+      <p style="font-weight:700;margin-top:22px">Tanish tuyuldimi?</p>
+      <ul class="checks">
+        <li><i></i>Har tong choyshab va pijama almashtiriladi</li>
+        <li><i></i>To‘shakka kleyonka va sochiqlar to‘shaladi</li>
+        <li><i></i>Tunda turib, bolani o‘zingiz uyg‘otasiz</li>
+        <li><i></i>Mehmonga, tunab qolishga “hozircha kerak emas” deysiz</li>
+        <li><i></i>“Katta bo‘lsa o‘tib ketadi” deb kutyapsiz</li>
+      </ul>
+      <p class="note-soft">Siz yolg‘iz emassiz. Tungi siydik tutolmaslik ko‘plab oilalar jimgina boshdan kechiradigan jarayon.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ NEGA ============ -->
+<section class="why dark">
+  <div class="wrap split">
+    <div class="rv">
+      <p class="eyebrow">Nega shunday bo‘ladi?</p>
+      <h2 class="big" style="margin-top:10px">Tungi siydik tutolmaslik<br><span class="hl">uning aybi emas.</span></h2>
+      <p class="lead" style="margin-top:14px">Bu o‘jarlik ham, dangasalik ham emas. Ko‘pincha tana va uyqu orasidagi bog‘liqlik hali shakllanmagan bo‘ladi.</p>
+      <div class="reasons">
+        <div><span class="ok">✓</span><span><b>Chuqur uyqu signalni bosib qo‘yadi</b><p>Siydik pufagi to‘lganda miyaga signal boradi. Ba’zi bolalarda uyqu shunchalik chuqurki, bu signal ularni uyg‘ota olmaydi.</p></span></div>
+        <div><span class="ok">✓</span><span><b>Urishish yoki uyaltirish yechim emas</b><p>Bola buni ataylab qilmaydi. Bosim xavotirni, xavotir esa muammoni kuchaytiradi.</p></span></div>
+        <div><span class="ok">✓</span><span><b>Taglik va kleyonka yashiradi, o‘rgatmaydi</b><p>Namlikni berkitadi, lekin tanaga “tur” deyishni o‘rgatmaydi.</p></span></div>
+        <div><span class="ok">✓</span><span><b>Ziyrak bu bog‘liqlikni har kecha quradi</b><p>Ilk tomchidagi ogohlantirish to‘g‘ri paytda uyg‘onishni o‘rgatadi. Vaqt o‘tib tana signalni o‘zi eshita boshlaydi.</p></span></div>
+      </div>
+      <p class="foot">Namlik signalizatorlari bolalarda tungi enurezda xalqaro pediatriya tavsiyalarida birinchi qatorda tilga olinadigan usullardan biridir.</p>
+    </div>
+    <div class="photo rv">
+      <img loading="lazy" src="https://images.unsplash.com/photo-1675648577009-c7058e061395?auto=format&fit=crop&w=900&h=1080&q=75" alt="Chuqur uxlayotgan bola">
+      <svg class="signal" viewBox="0 0 400 480" preserveAspectRatio="none"><path d="M150 120 C 220 160, 180 260, 250 330 S 300 420, 320 440"/><circle cx="150" cy="120" r="7"/><circle cx="320" cy="440" r="7"/></svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3 QADAM ============ -->
+<section class="how">
+  <div class="wrap center">
+    <p class="eyebrow">3 qadamda</p>
+    <h2 class="big" style="margin-top:10px">Ziyrak qanday <span class="hl">ishlaydi?</span></h2>
+    <p class="lead" style="margin-top:12px">O‘rnatish bir necha daqiqa oladi. Qolganini har kecha takrorlanadigan kichik odat bajaradi.</p>
+    <div class="steps" style="text-align:left">
+      <div class="step rv">
+        <div class="pic"><img loading="lazy" src="https://images.unsplash.com/photo-1434494571168-ab162bce2813?auto=format&fit=crop&w=700&h=630&q=75" alt="Soatni bilakka taqish"></div>
+        <div class="tx"><span class="no">1</span><h3>Klipsni taqing, soatga ulang</h3><p>Kichik va yengil klips ichki kiyimning old tomoniga, soat esa bilakka taqiladi. Soatni yon tugmasini bir necha soniya bosib yoqing, klips uchiga bir-ikki tomchi suv tekkizib soat bilan bog‘lang. Orada hech qanday sim yo‘q.</p></div>
+      </div>
+      <div class="step rv">
+        <div class="pic"><img loading="lazy" src="https://images.unsplash.com/photo-1721904308890-272c5f98b9f0?auto=format&fit=crop&w=700&h=630&q=75" alt="Bilagida soat bilan uxlayotgan bola"></div>
+        <div class="tx"><span class="no">2</span><h3>Ilk tomchida soat ogohlantiradi</h3><p>Sensor namlikni sezgan zahoti soat bilakda jiringlaydi yoki tebranadi. Avval ovozli rejimdan boshlang — siz ham eshitib, yordam berasiz; o‘rgangach tebranishga o‘ting, bolangiz o‘zi uyg‘onsin.</p></div>
+      </div>
+      <div class="step rv">
+        <div class="pic"><img loading="lazy" src="https://images.unsplash.com/photo-1667889669220-b25b28992878?auto=format&fit=crop&w=700&h=630&q=75" alt="Tunda hojatxonaga borayotgan bola"></div>
+        <div class="tx"><span class="no">3</span><h3>Turadi, hojatxonaga boradi</h3><p>Har kecha bir xil javob takrorlanadi. Tana vaqt o‘tib ogohlantirishdan oldin uyg‘onishni o‘rganadi.</p></div>
+      </div>
+    </div>
+    <div class="tip" style="text-align:left">💡 <b>Kichik eslatma:</b> Soatni faqat siydik nazorati uchun ishlating. Ishlatmagan paytingizda soatni o‘chirib, quvvatlagichga ulab qo‘ying va har foydalanishdan oldin quvvati to‘liq ekanini tekshiring.</div>
+  </div>
+</section>
+
+<!-- ============ REJIMLAR ============ -->
+<section class="modes dark">
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow">Ikki rejim, yon tugmadan tanlanadi</p>
+      <h2 class="big" style="margin-top:10px">Ovozlimi yoki <span class="hl">tebranishlimi?</span></h2>
+      <p class="lead" style="margin-top:12px">Ogohlantirish rejimi soatning yon tugmasidan tanlanadi. Avval ovoz bilan boshlang, o‘rgangach tebranishga o‘ting.</p>
+    </div>
+    <div class="modes-box">
+      <div class="watch-wrap">
+        <div class="waves" id="waves"><i></i><i></i><i></i></div>
+        <div class="watch beep" id="watch">
+          <div class="band"></div>
+          <div class="body"><div class="screen">
+            <svg class="ic ico" id="icVib"><use href="#i-vib"/></svg>
+            <svg class="ic ico act" id="icSnd"><use href="#i-sound"/></svg>
+            <svg class="ic ico"><use href="#i-bell"/></svg>
+          </div><span class="side"></span></div>
+          <div class="band"></div>
+        </div>
+      </div>
+      <div>
+        <p style="font-size:14px;opacity:.75">Rejimga bosing, ogohlantirishni ko‘ring</p>
+        <div class="switch">
+          <button class="on" data-mode="snd"><svg class="ic"><use href="#i-sound"/></svg>Ovozli rejim</button>
+          <button data-mode="vib"><svg class="ic"><use href="#i-vib"/></svg>Tebranish rejimi</button>
+        </div>
+        <p class="mode-desc" id="modeDesc">Ovozli rejimda soat ilk tomchida bilakda jiringlaydi, ekrandagi belgi miltillaydi. Dastlabki kechalarda yonida bo‘lib, bolangizga ko‘maklashasiz.</p>
+        <div class="why-order">
+          <h4>Nega avval ovoz, keyin tebranish?</h4>
+          <div class="two">
+            <div><span class="n">1</span><span><b>Ovoz</b><br>Ilk kechalar — siz ham yonidasiz</span></div>
+            <div><span class="n">2</span><span><b>Tebranish</b><br>O‘rgangach — u o‘zi turadi</span></div>
+          </div>
+          <p>Ikki rejim yon tugmadan alohida yoqiladi, har bir bosqich bitta vazifaga e’tibor qaratadi. Avvaliga ovoz chalinadi, siz eshitib yordam berasiz. Keyin tebranishga o‘tasiz: ogohlantirishni faqat bolangiz sezadi, o‘zi turadi va mas’uliyatni o‘z zimmasiga oladi.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BIR KECHA ============ -->
+<section class="night dark">
+  <div class="wrap split">
+    <div class="rv">
+      <p class="eyebrow">Namunaviy bir kecha</p>
+      <h2 class="big" style="margin-top:10px">Ziyrak bilan bir kecha<br><span class="hl">mana shunday o‘tadi</span></h2>
+      <p class="lead" style="margin-top:14px">Ogohlantirish ilk tomchidayoq keladi. Bolangiz uyg‘onadi, turadi, hojatxonaga boradi. Har kecha takrorlangani sari tana bu signalni o‘zi taniy boshlaydi.</p>
+    </div>
+    <div class="phone" id="phone">
+      <div class="top"><span>ZIYRAK · BU KECHA</span><span class="dot"></span></div>
+      <div class="ev"><span class="ic2">⌚</span><span><b>Soat taqildi, klips ulandi</b><small>Tungi tartib tayyor, xayrli tun.</small></span><time>21:30</time></div>
+      <div class="ev"><span class="ic2">💧</span><span><b>Ilk tomchi aniqlandi</b><small>Soat bilakda jiringladi yoki tebrandi.</small></span><time>02:14</time></div>
+      <div class="ev"><span class="ic2">🚽</span><span><b>Uyg‘ondi, hojatxonaga bordi</b><small>Ovozli rejimda siz ham eshitib, yordam berdingiz.</small></span><time>02:15</time></div>
+      <div class="ev"><span class="ic2">😴</span><span><b>Yana uyquga</b><small>Soat bilakda, tun davom etmoqda.</small></span><time>02:22</time></div>
+      <div class="ev"><span class="ic2">☀️</span><span><b>Xayrli tong!</b><small>Har bir qadamni birga nishonlang — g‘alaba uniki.</small></span><time>07:30</time></div>
+      <p class="foot">Namunaviy kecha. Har bir bolaning jarayoni turlicha.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SURATLAR TASMASI ============ -->
+<section class="photos-sec">
+  <div class="wrap center">
+    <p class="eyebrow">Ziyrak bilan tunlar</p>
+    <h2 class="big" style="margin-top:10px">Har kecha biroz quruqroq,<br><span class="hl">biroz xotirjamroq</span></h2>
+  </div>
+  <div class="strip"><div class="track" id="strip">
+    <figure><img loading="lazy" src="https://images.unsplash.com/photo-1758874961212-9adb034c8674?auto=format&fit=crop&w=480&h=636&q=70" alt=""><figcaption>Uxlashdan oldin ertak</figcaption></figure>
+    <figure><img loading="lazy" src="https://images.unsplash.com/photo-1651146494264-1b3a54f71175?auto=format&fit=crop&w=480&h=636&q=70" alt=""><figcaption>Tish yuvish — tungi tartib</figcaption></figure>
+    <figure><img loading="lazy" src="https://images.unsplash.com/photo-1758874961117-e40e35b67331?auto=format&fit=crop&w=480&h=636&q=70" alt=""><figcaption>Quruq tong, yostiq jangi</figcaption></figure>
+    <figure><img loading="lazy" src="https://images.unsplash.com/photo-1523951778169-4cb35545bfa2?auto=format&fit=crop&w=480&h=636&q=70" alt=""><figcaption>Pijama bazmi</figcaption></figure>
+    <figure><img loading="lazy" src="https://images.unsplash.com/photo-1758598737709-d32d6094a6e4?auto=format&fit=crop&w=480&h=636&q=70" alt=""><figcaption>Quruq tong selfisi</figcaption></figure>
+    <figure><img loading="lazy" src="https://images.unsplash.com/photo-1577896850715-ed0b7e3ece57?auto=format&fit=crop&w=480&h=636&q=70" alt=""><figcaption>Nonushtada “besh qo‘l”</figcaption></figure>
+    <figure><img loading="lazy" src="https://images.unsplash.com/photo-1752652011858-302f08a6dc9f?auto=format&fit=crop&w=480&h=636&q=70" alt=""><figcaption>Har bir g‘alabani birga nishonlang</figcaption></figure>
+  </div></div>
+</section>
+
+<!-- ============ 12 HAFTALIK YO'L ============ -->
+<section class="journey dark">
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow">Qadamma-qadam</p>
+      <h2 class="big" style="margin-top:10px">Quruq tunlar <span class="hl">sayohati</span></h2>
+      <p class="lead" style="margin-top:12px">Ziyrak o‘rgatish orqali ishlaydi. Muntazam foydalanilganda ko‘pchilik oilalar jarayonni shunday kechiradi: avval o‘rganadi, keyin signalni taniydi, so‘ng o‘zi uyg‘onadi.</p>
+    </div>
+    <div class="tl">
+      <div class="row"><div class="card"><span class="wk">1-HAFTA</span><h3>Moslashish</h3><ul><li>Soat ilk tomchida chalinadi (boshida ovozli rejim)</li><li>Bola bu signal nimani anglatishini o‘rgana boshlaydi</li><li>Dastlabki kunlarda unga yordam berishingiz — mutlaqo normal</li><li>Klips va soat tungi tartibning bir qismiga aylanadi</li></ul></div><span class="node">1</span></div>
+      <div class="row"><span class="node">2</span><div class="card"><span class="wk">2–4-HAFTA</span><h3>Signalni o‘rganish</h3><ul><li>Ogohlantirishda tezroq uyg‘ona boshlaydi</li><li>Nam joy kichrayib boradi</li><li>Hojatxonaga borish uchun uyg‘onish osonlashadi</li><li>Har bir quruq kechani birga nishonlang</li></ul></div></div>
+      <div class="row"><div class="card"><span class="wk">4–8-HAFTA</span><h3>O‘zi uyg‘onish</h3><ul><li>Ko‘p bolalar ogohlantirishdan oldin uyg‘ona boshlaydi</li><li>Quruq tonglar ko‘payadi</li><li>Bolaning o‘ziga ishonchi ortadi</li><li>Quruq kechalardan keyin ham har kecha davom eting</li></ul></div><span class="node">3</span></div>
+      <div class="row"><span class="node">4</span><div class="card"><span class="wk">8–12-HAFTA</span><h3>Odat</h3><ul><li>Quruq kechalar muntazam bo‘ladi</li><li>Ishonch ortadi, mehmonda tunash mumkin bo‘lib qoladi</li><li>Oila tunlari xotirjamroq o‘tadi</li><li>Har kecha davom ettirish muhim</li></ul></div></div>
+    </div>
+    <p class="center" style="opacity:.6;font-size:13px">Har bir bola o‘ziga xos. Natija tezligi bolaga qarab farq qiladi.</p>
+  </div>
+</section>
+
+<!-- ============ TAQQOSLASH ============ -->
+<section class="compare">
+  <div class="wrap">
+    <div class="center">
+      <h2 class="big">Taglik va kleyonkami, <span class="hl">yoki Ziyrakmi?</span></h2>
+      <p class="lead" style="margin-top:12px">Biri namlikni yashiradi, ikkinchisi quruq tunni o‘rgatadi.</p>
+    </div>
+    <div class="cmp rv">
+      <div class="g">
+        <div></div>
+        <div class="h bez"><div class="imgs"><img src="https://images.unsplash.com/photo-1582735689369-4fe89db7114c?auto=format&fit=crop&w=120&h=120&q=60" alt="taglik"><img src="https://images.unsplash.com/photo-1692576855758-318a1fa8ff6d?auto=format&fit=crop&w=120&h=120&q=60" alt="kleyonka"></div>Taglik va kleyonka</div>
+        <div class="h zy"><img src="assets/logo.webp" alt="Ziyrak">Ziyrak soati</div>
+
+        <div class="lbl">NIMA QILADI?</div><div class="c n"><span class="x">✕</span>Namlikni yashiradi</div><div class="c y"><span class="v">✓</span>Ilk tomchida ogohlantiradi</div>
+        <div class="lbl">UYG‘ONISHGA O‘RGATADIMI?</div><div class="c n"><span class="x">✕</span>Yo‘q</div><div class="c y"><span class="v">✓</span>Ha, har kecha</div>
+        <div class="lbl">XARAJAT</div><div class="c n"><span class="x">✕</span>Har oy qaytadan</div><div class="c y"><span class="v">✓</span>Bir marta olinadi</div>
+        <div class="lbl">TONGLAR</div><div class="c n"><span class="x">✕</span>Nam choyshab, kir yuvish</div><div class="c y"><span class="v">✓</span>Quruq to‘shak maqsadi</div>
+        <div class="lbl">O‘ZIGA ISHONCH</div><div class="c n"><span class="x">✕</span>Taglikda uxlash xijolati</div><div class="c y"><span class="v">✓</span>G‘alaba — uning o‘ziniki</div>
+      </div>
+    </div>
+    <div class="center"><button class="cta" style="max-width:520px;margin-left:auto;margin-right:auto;margin-top:26px" onclick="openOrder('taqqoslash')">Quruq tun mashg‘ulotini boshlash</button></div>
+  </div>
+</section>
+
+<!-- ============ HISOBLAGICH ============ -->
+<section class="calc-sec dark">
+  <div class="wrap calc">
+    <div class="photo rv"><img loading="lazy" src="https://images.unsplash.com/photo-1582735689369-4fe89db7114c?auto=format&fit=crop&w=900&h=900&q=75" alt="Kir savati va choyshablar"></div>
+    <div class="rv">
+      <p class="eyebrow">Hisoblab ko‘ring</p>
+      <h2 class="big" style="margin-top:10px">Tungi taglikka yiliga<br><span class="hl">qancha sarflaysiz?</span></h2>
+      <p class="lead" style="margin-top:14px">O‘z raqamlaringizni kiriting — yillik xarajatni darhol ko‘rasiz.</p>
+      <div class="panel">
+        <div class="fields">
+          <div><label for="cPrice">Bir qadoq tungi taglik (so‘m)</label><input id="cPrice" type="number" min="0" step="1000" value="120000"></div>
+          <div><label for="cQty">Qadoqdagi dona</label><input id="cQty" type="number" min="1" value="30"></div>
+          <div><label for="cNights">Haftasiga necha kecha</label><input id="cNights" type="number" min="0" max="7" value="7"></div>
+        </div>
+        <div class="out">
+          <div><small>OYIGA TAXMINAN</small><b id="cMonth">0</b></div>
+          <div class="y"><small>YILIGA TAXMINAN</small><b id="cYear">0</b></div>
+        </div>
+        <div class="vs"><span>Quruq tun to‘plami, bir marta</span><b>549 000 so‘m</b></div>
+        <p class="fine">Taxminiy hisob. Kir yuvish va kukun xarajatlari kiritilmagan.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ NATIJALAR ============ -->
+<!-- NAMUNA RAQAMLAR: o'z mijozlaringiz so'rovnomasi natijalari bilan almashtiring -->
+<section class="results dark" style="background:#16284a">
+  <div class="wrap">
+    <h2 class="big center">Ziyrak xaridorlari nima deydi?</h2>
+    <div class="stats">
+      <div class="stat rv"><div class="ring"><svg viewBox="0 0 130 130"><circle class="bgc" cx="65" cy="65" r="55"/><circle class="fg" cx="65" cy="65" r="55" data-p="94"/></svg><b data-n="94">0%</b></div><p>Ilk namlikda soat darhol ogohlantirgani va bolasi tezda uyg‘ongani haqida aytadi.</p></div>
+      <div class="stat rv"><div class="ring"><svg viewBox="0 0 130 130"><circle class="bgc" cx="65" cy="65" r="55"/><circle class="fg" cx="65" cy="65" r="55" data-p="87"/></svg><b data-n="87">0%</b></div><p>Vaqt o‘tib bolasi ogohlantirishni kutmasdan o‘zi uyg‘onib hojatxonaga borganini aytadi.</p></div>
+      <div class="stat rv"><div class="ring"><svg viewBox="0 0 130 130"><circle class="bgc" cx="65" cy="65" r="55"/><circle class="fg" cx="65" cy="65" r="55" data-p="91"/></svg><b data-n="91">0%</b></div><p>Klipsni yengil, soatni qulay deb topgan va bolasining uyqusi buzilmaganini aytadi.</p></div>
+    </div>
+    <p class="happy"><b data-n="750">0</b><b>+</b> mamnun mijoz bilan</p>
+  </div>
+</section>
+
+<!-- ============ SHARHLAR ============ -->
+<!-- NAMUNA SHARHLAR: haqiqiy mijozlaringiz sharhlari va suratlari bilan almashtiring -->
+<section class="rev dark">
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow">Oilalardan</p>
+      <h2 class="big" style="margin-top:10px">Ziyrakdan foydalanayotgan<br><span class="hl">oilalar tajribasi</span></h2>
+      <p style="margin-top:14px"><span class="stars" style="color:#fff">★★★★★</span> <b>4.8</b> · 103 ta baho</p>
+    </div>
+    <div class="reviews" id="reviews">
+      <div class="review"><div class="pic"><img loading="lazy" src="https://images.unsplash.com/photo-1758874961220-38296d64a674?auto=format&fit=crop&w=720&h=650&q=70" alt=""></div><div class="tx"><span class="stars">★★★★★</span><p>Uxlash vaqtini iloji boricha odatdagidek saqlamoqchi edim. Pijamasini kiydiramiz, soatni taqamiz, har kechagi ertagimizni o‘qiymiz. Kechki tartibimiz buzilmagani men uchun juda muhim edi.</p><div class="who"><span>Dilnoza M.<small>Toshkent</small></span><span class="ver">✓ Xaridor</span></div></div></div>
+      <div class="review"><div class="pic"><img loading="lazy" src="https://images.unsplash.com/photo-1657664057995-df654eb2bc57?auto=format&fit=crop&w=720&h=650&q=70" alt=""></div><div class="tx"><span class="stars">★★★★★</span><p>Tunda ham qarashim kerakligini bilib boshladim. Buni tartibimizning bir qismi deb bilamiz, kerak bo‘lsa yonida bo‘laman. Bizga ancha real va oila uchun davom ettirsa bo‘ladigan usul bo‘lib tuyuldi.</p><div class="who"><span>Sevara Ch.<small>Samarqand</small></span><span class="ver">✓ Xaridor</span></div></div></div>
+      <div class="review"><div class="pic"><img loading="lazy" src="https://images.unsplash.com/photo-1672928499632-1d040212e3f4?auto=format&fit=crop&w=720&h=650&q=70" alt=""></div><div class="tx"><span class="stars">★★★★★</span><p>Rostini aytsam, sensorni taqish uxlash vaqtiga yana bir tashvish qo‘shadi deb o‘ylagandim. Qayerga taqilishini tushungach, hammasi juda oddiy ekan. Ikki bolani yotqizayotganda oddiy narsalar ham juda qadrli.</p><div class="who"><span>Madina A.<small>Farg‘ona</small></span><span class="ver">✓ Xaridor</span></div></div></div>
+      <div class="review"><div class="pic"><img loading="lazy" src="https://images.unsplash.com/photo-1619581910509-4c7400bab992?auto=format&fit=crop&w=720&h=650&q=70" alt=""></div><div class="tx"><span class="stars">★★★★★</span><p>O‘g‘lim juda chuqur uxlaydi, avval ovozli rejimni ishlatdik. Uch haftadan keyin tebranishga o‘tdik — endi o‘zi turib ketyapti. Ertalab birinchi bo‘lib stikerini so‘raydi.</p><div class="who"><span>Jasur T.<small>Buxoro</small></span><span class="ver">✓ Xaridor</span></div></div></div>
+    </div>
+    <div class="rv-nav"><button data-rv="-1" aria-label="Oldingi">‹</button><button data-rv="1" aria-label="Keyingi">›</button></div>
+    <p class="orig">Asl Ziyrak faqat rasmiy saytimiz va Instagram sahifamizda sotiladi.</p>
+  </div>
+</section>
+
+<!-- ============ YAKUNIY CTA ============ -->
+<section class="final" style="background:var(--navy);color:#fff">
+  <div class="wrap split">
+    <div class="rv">
+      <h2 class="big" style="color:#fff">Navbatdagi taklifga <span class="hl" style="color:var(--sky)">“hozircha kerak emas”</span> demang.</h2>
+      <p>Quruq tunlarni shu kechadan boshlang. Bolangiz o‘zi uyg‘onsin, siz esa xotirjam uxlang.</p>
+      <p>14 kun uyingizda sinab ko‘ring. Kutganingizdek bo‘lmasa, yordam jamoamiz qaytarish jarayonini siz bilan birga hal qiladi.</p>
+      <button class="cta light" onclick="openOrder('yakuniy blok')">Quruq tun mashg‘ulotini boshlash <svg class="ic"><use href="#i-arrow"/></svg></button>
+      <div class="trust"><span><svg class="ic"><use href="#i-undo"/></svg>14 kun pul qaytarish</span><span><svg class="ic"><use href="#i-truck"/></svg>1–3 kunda yetkazish</span><span><svg class="ic"><use href="#i-heartsm"/></svg>750+ oila</span></div>
+    </div>
+    <div class="photo rv"><img loading="lazy" src="https://images.unsplash.com/photo-1531984929664-2fb2be468d3e?auto=format&fit=crop&w=900&h=900&q=75" alt="Bola mehmonga ketayotib onasini quchoqlamoqda"></div>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="faq" id="faq">
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow">Savollaringiz bormi?</p>
+      <h2 class="big" style="margin-top:10px">Ko‘p beriladigan <span class="hl">savollar</span></h2>
+    </div>
+    <div class="list">
+      <details class="acc"><summary><span class="n">1</span>Klips ogohlantirmasa nima qilish kerak?<span class="pl">+</span></summary><div class="body">Avval soat quvvatini tekshiring. So‘ng soat va klipsni qayta bog‘lang: yon tugmani bosib turib soatni yoqing va klips uchiga bir-ikki tomchi suv tekkizing. Muammo davom etsa, yordam xizmatimizga yozing.</div></details>
+      <details class="acc"><summary><span class="n">2</span>Bolam juda qattiq uxlaydi, ogohlantirishni sezadimi?<span class="pl">+</span></summary><div class="body">Aynan shuning uchun avval ovozli rejimdan boshlash tavsiya etiladi: siz ham eshitasiz va dastlabki kechalarda bolani uyg‘otishga yordam berasiz. Bir necha hafta ichida ko‘pchilik bolalar tebranishning o‘zida uyg‘onadigan bo‘ladi.</div></details>
+      <details class="acc"><summary><span class="n">3</span>Soatdagi belgilar nega miltillaydi?<span class="pl">+</span></summary><div class="body">Miltillash qaysi rejim yoqilganini va ogohlantirish kelganini bildiradi. Ogohlantirishni to‘xtatish uchun yon tugmani bir marta bosing.</div></details>
+      <details class="acc"><summary><span class="n">4</span>Quruq tunlarga qancha vaqtda erishiladi?<span class="pl">+</span></summary><div class="body">Har bir bola turlicha. Ko‘p oilalar 4–8 hafta ichida sezilarli o‘zgarishni, 8–12 haftada esa barqaror odatni kuzatadi. Muhimi — har kecha muntazam ishlatish.</div></details>
+      <details class="acc"><summary><span class="n">5</span>Sim yoki qo‘shimcha ulanish kerakmi?<span class="pl">+</span></summary><div class="body">Yo‘q. Klips va soat simsiz ishlaydi, telefon yoki ilova talab qilinmaydi. Faqat soatni USB kabel orqali quvvatlaysiz.</div></details>
+      <details class="acc"><summary><span class="n">6</span>Ovozni tanlaymi yoki tebranishni?<span class="pl">+</span></summary><div class="body">Dastlabki kechalarda ovozli rejim, bola signalga o‘rgangach — tebranish rejimi. Shunda mas’uliyat asta-sekin bolaning o‘ziga o‘tadi.</div></details>
+      <details class="acc"><summary><span class="n">7</span>Yetkazib berish qancha vaqt oladi?<span class="pl">+</span></summary><div class="body">Toshkent bo‘ylab 1 kun, viloyatlarga 2–3 ish kuni ichida yetkazib beramiz. Buyurtma jo‘natilgach, operatorimiz siz bilan bog‘lanadi.</div></details>
+      <details class="acc"><summary><span class="n">8</span>Mahsulotni olganda to‘lash mumkinmi?<span class="pl">+</span></summary><div class="body">Ha. Kuryerga naqd pul yoki karta orqali to‘lashingiz mumkin. Shuningdek Click va Payme orqali ham to‘lov qabul qilinadi.</div></details>
+      <details class="acc"><summary><span class="n">9</span>Mamnun bo‘lmasam qaytarsam bo‘ladimi?<span class="pl">+</span></summary><div class="body">Albatta. 14 kun ichida yordam xizmatimizga murojaat qiling — qaytarish jarayonini siz bilan birga hal qilamiz.</div></details>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer id="aloqa">
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <div class="brand"><img src="assets/logo.webp" alt="Ziyrak"><b style="font-size:22px">Ziyrak</b></div>
+        <p style="margin-top:14px;max-width:340px">Bolangiz o‘zi uyg‘onsin, tonglar quruq boshlansin. Ota-onalar uchun mehr bilan yaratilgan.</p>
+      </div>
+      <div>
+        <h4>Sahifalar</h4>
+        <a href="#top">Ziyrak aqlli soati</a>
+        <a href="#faq">Ko‘p beriladigan savollar</a>
+        <a href="#" onclick="openOrder('footer');return false">Buyurtma berish</a>
+      </div>
+      <div>
+        <h4>Aloqa</h4>
+        <a href="tel:+998000000000">📞 +998 00 000 00 00</a>
+        <a href="https://t.me/" target="_blank" rel="noopener">✈️ Telegram</a>
+        <a href="https://instagram.com/" target="_blank" rel="noopener">📸 Instagram</a>
+      </div>
+    </div>
+    <p class="copy">© <span id="yr"></span> Ziyrak. Barcha huquqlar himoyalangan. · Suratlar: Unsplash</p>
+  </div>
+</footer>
+
+<a class="help" href="#faq" aria-label="Yordam">?</a>
+
+<div class="sticky" id="sticky">
+  <div class="wrap">
+    <div class="p"><img src="assets/logo.webp" alt=""><span><span class="t">Ziyrak aqlli siydik soati · </span><b id="stPrice">549 000 so‘m</b></span></div>
+    <button onclick="openOrder('pastki panel')">Paketni tanlash</button>
+  </div>
+</div>
+
+<!-- ============ BUYURTMA (LEAD) OYNASI ============ -->
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="box">
+    <button class="x" onclick="closeModal('modal')" aria-label="Yopish">×</button>
+    <div id="formView">
+      <h3 id="mTitle">Buyurtma berish</h3>
+      <p style="font-size:14px;opacity:.75">Ma’lumotlaringizni qoldiring — operatorimiz 15 daqiqa ichida qo‘ng‘iroq qilib, buyurtmani tasdiqlaydi.</p>
+      <div class="sum"><span id="mName">Quruq tun to‘plami × 1</span><span id="mPrice">549 000 so‘m</span></div>
+      <form id="orderForm" novalidate>
+        <div class="f2">
+          <div><label for="fPkg">Paket <i>*</i></label>
+            <select id="fPkg" name="paket"><option value="1">Faqat aqlli soat — 399 000 so‘m</option><option value="2" selected>Quruq tun to‘plami — 549 000 so‘m</option></select></div>
+          <div><label for="fQty">Soni</label>
+            <div class="qty"><button type="button" data-q="-1">−</button><input id="fQty" name="soni" type="number" min="1" max="10" value="1" inputmode="numeric"><button type="button" data-q="1">+</button></div></div>
+        </div>
+        <div class="f2">
+          <div><label for="fName">Ism va familiya <i>*</i></label><input id="fName" name="ism" required placeholder="Masalan: Dilnoza Karimova" autocomplete="name"></div>
+          <div><label for="fPhone">Telefon raqam <i>*</i></label><input id="fPhone" name="telefon" required type="tel" inputmode="tel" placeholder="+998 __ ___ __ __" autocomplete="tel" value="+998 "></div>
+        </div>
+        <div class="f2">
+          <div><label for="fPhone2">Qo‘shimcha raqam</label><input id="fPhone2" name="telefon2" type="tel" inputmode="tel" placeholder="+998 __ ___ __ __" value=""></div>
+          <div><label for="fTg">Telegram (ixtiyoriy)</label><input id="fTg" name="telegram" placeholder="@username"></div>
+        </div>
+        <div class="f2">
+          <div><label for="fRegion">Viloyat <i>*</i></label>
+            <select id="fRegion" name="viloyat" required><option value="">Tanlang…</option><option>Toshkent shahri</option><option>Toshkent viloyati</option><option>Andijon</option><option>Buxoro</option><option>Farg‘ona</option><option>Jizzax</option><option>Xorazm</option><option>Namangan</option><option>Navoiy</option><option>Qashqadaryo</option><option>Qoraqalpog‘iston</option><option>Samarqand</option><option>Sirdaryo</option><option>Surxondaryo</option></select></div>
+          <div><label for="fDistrict">Tuman / shahar <i>*</i></label><input id="fDistrict" name="tuman" required placeholder="Masalan: Chilonzor"></div>
+        </div>
+        <label for="fAddr">To‘liq manzil <i>*</i></label>
+        <input id="fAddr" name="manzil" required placeholder="Ko‘cha, uy, xonadon, mo‘ljal" autocomplete="street-address">
+        <div class="f2">
+          <div><label for="fAge">Bolaning yoshi</label>
+            <select id="fAge" name="bola_yoshi"><option value="">Tanlang…</option><option>4–5 yosh</option><option>6–7 yosh</option><option>8–10 yosh</option><option>11–14 yosh</option><option>15+ yosh</option></select></div>
+          <div><label for="fTime">Qo‘ng‘iroq uchun qulay vaqt</label>
+            <select id="fTime" name="qulay_vaqt"><option>Istalgan vaqt</option><option>09:00–12:00</option><option>12:00–15:00</option><option>15:00–18:00</option><option>18:00–21:00</option></select></div>
+        </div>
+        <div class="f2">
+          <div><label for="fPay">To‘lov usuli</label>
+            <select id="fPay" name="tolov"><option>Qabul qilganda naqd</option><option>Qabul qilganda karta</option><option>Click</option><option>Payme</option></select></div>
+          <div><label for="fPromo">Promokod</label><input id="fPromo" name="promokod" placeholder="Agar bo‘lsa"></div>
+        </div>
+        <label for="fNote">Izoh</label>
+        <textarea id="fNote" name="izoh" placeholder="Qo‘shimcha ma’lumot yoki savolingiz"></textarea>
+        <input type="text" name="website" id="fHp" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+        <p class="err" id="fErr">Iltimos, * belgili maydonlarni to‘ldiring va telefon raqamini to‘liq kiriting.</p>
+        <button class="cta" type="submit" id="fSubmit">Buyurtmani tasdiqlash</button>
+        <p class="legal">To‘lov mahsulotni olganingizda · 14 kun pul qaytarish kafolati · Ma’lumotlaringiz faqat buyurtma uchun ishlatiladi</p>
+      </form>
+    </div>
+    <div id="okView" class="ok" hidden>
+      <div class="big">🎉</div>
+      <h3 style="padding:0">Rahmat! Buyurtmangiz qabul qilindi</h3>
+      <p style="margin-top:8px;opacity:.8">Buyurtma raqami: <b id="okId"></b><br>Operatorimiz tez orada siz bilan bog‘lanadi.</p>
+      <button class="cta" onclick="closeModal('modal')">Yopish</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CHEGIRMA POPUP (LEAD) ============ -->
+<div class="modal promo" id="promo" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+  <div class="box">
+    <button class="x" onclick="closeModal('promo')" aria-label="Yopish">×</button>
+    <div class="side-img"><img src="https://images.unsplash.com/photo-1530455623052-e8441ae826f7?auto=format&fit=crop&w=700&h=800&q=70" alt=""></div>
+    <div class="inner">
+      <div id="pForm">
+        <h3 id="pTitle">Ro‘yxatdan o‘ting va</h3>
+        <div class="pct">10% CHEGIRMA OLING</div>
+        <p style="font-size:14px">Maxsus chegirmalar va takliflardan birinchi bo‘lib xabardor bo‘ling.</p>
+        <div class="tm" id="pTimer">02<small>d</small>:00<small>s</small></div>
+        <form id="promoForm" novalidate>
+          <label for="pName" style="text-align:left">Ismingiz</label>
+          <input id="pName" placeholder="Ismingiz" autocomplete="name">
+          <label for="pPhone" style="text-align:left">Telefon raqamingiz</label>
+          <input id="pPhone" type="tel" inputmode="tel" value="+998 " autocomplete="tel">
+          <p class="err" id="pErr">Iltimos, ism va to‘liq telefon raqamini kiriting.</p>
+          <button class="cta" type="submit" style="font-size:15px;margin-top:14px">Chegirmani olish</button>
+        </form>
+        <button class="no" onclick="closeModal('promo')">Yo‘q, rahmat</button>
+      </div>
+      <div id="pOk" hidden>
+        <div style="font-size:48px">🎁</div>
+        <h3 style="font-size:20px;font-weight:700">Promokodingiz:</h3>
+        <div class="code">ZIYRAK10</div>
+        <p style="font-size:14px">Buyurtma berishda kiriting — 10% chegirma beriladi.</p>
+        <button class="cta" style="font-size:15px" onclick="closeModal('promo');openOrder('popup',true)">Hozir buyurtma berish</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ======================================================
+   LEADLARNI YUBORISH SOZLAMASI
+   1) google-apps-script.gs faylini Google Sheets'ga o'rnating (SOZLASH.md ga qarang)
+   2) Olingan "Web app" havolasini quyidagi qatorga qo'ying.
+   Bo'sh qolsa, leadlar faqat brauzerda (localStorage) saqlanadi.
+   ====================================================== */
+const ORDER_ENDPOINT = '';
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/ /g,' ') + ' so‘m';
+$('#yr').textContent = new Date().getFullYear();
+
+/* --- UTM va manba ma'lumotlari (birinchi tashrifda saqlanadi) --- */
+const qp = new URLSearchParams(location.search);
+const UTM_KEYS = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbclid','gclid','ttclid','yclid'];
+let firstTouch = JSON.parse(localStorage.getItem('zr_src') || 'null');
+if (!firstTouch || UTM_KEYS.some(k => qp.get(k))) {
+  firstTouch = {referrer: document.referrer || '(to‘g‘ridan-to‘g‘ri)', landing: location.href, first_visit: new Date().toISOString()};
+  UTM_KEYS.forEach(k => firstTouch[k] = qp.get(k) || '');
+  localStorage.setItem('zr_src', JSON.stringify(firstTouch));
+}
+const pageStart = Date.now();
+
+/* announcement */
+let ai = 0; setInterval(()=>{const l=$$('#ann li');l[ai].classList.remove('on');ai=(ai+1)%l.length;l[ai].classList.add('on')},3500);
+$('#burger').onclick = () => $('#nav').classList.toggle('open');
+
+/* gallery */
+const slides = $$('#stage .slide'), thumbs = $$('#thumbs .thumb'); let si = 0, gTimer;
+function go(i){si=(i+slides.length)%slides.length;slides.forEach((s,k)=>s.classList.toggle('on',k===si));thumbs.forEach((t,k)=>t.classList.toggle('on',k===si));const l=$('#thumbs');l.scrollTo({left:thumbs[si].offsetLeft-l.offsetLeft-40,behavior:'smooth'});restart()}
+function restart(){clearInterval(gTimer);gTimer=setInterval(()=>go(si+1),5000)}
+thumbs.forEach((t,k)=>t.onclick=()=>go(k));
+$$('.thumbs .nav').forEach(b=>b.onclick=()=>go(si+ +b.dataset.dir));
+restart();
+
+/* paketlar */
+let pkg = 2;
+const pkgEl = v => $(`.bundle input[value="${v}"]`).closest('.bundle');
+function updateSum(){
+  const b = pkgEl(pkg), q = Math.max(1, Math.min(10, +$('#fQty').value || 1));
+  $('#mName').textContent = `${b.dataset.name} × ${q}`;
+  $('#mPrice').textContent = fmt(b.dataset.price * q);
+}
+function setPkg(v){
+  pkg = +v;
+  $$('.bundle').forEach(b=>{const on=b.querySelector('input').value==v;b.classList.toggle('sel',on);b.querySelector('input').checked=on});
+  $('#stPrice').textContent = fmt(pkgEl(v).dataset.price);
+  $('#fPkg').value = v; updateSum();
+}
+$$('.bundle input').forEach(i=>i.onchange=()=>setPkg(i.value));
+$('#fPkg').onchange = e => setPkg(e.target.value);
+$$('.qty button').forEach(b=>b.onclick=()=>{const i=$('#fQty');i.value=Math.max(1,Math.min(10,(+i.value||1)+ +b.dataset.q));updateSum()});
+$('#fQty').oninput = updateSum;
+
+/* teskari sanoq */
+let end = +localStorage.getItem('zr_end');
+if(!end || end < Date.now()){end = Date.now() + 2*864e5 + 5*36e5 + 8*6e4; localStorage.setItem('zr_end', end)}
+const p2 = n => String(Math.floor(n)).padStart(2,'0');
+function tick(){let d=Math.max(0,end-Date.now())/1000;const D=Math.floor(d/86400);d%=86400;$('#cd').textContent=`${D}k ${p2(d/3600)}:${p2(d%3600/60)}:${p2(d%60)}`}
+tick(); setInterval(tick,1000);
+
+/* lentalar */
+$('#mq').innerHTML += $('#mq').innerHTML;
+$('#strip').innerHTML += $('#strip').innerHTML;
+
+/* rejimlar */
+const modeText = {
+  snd:'Ovozli rejimda soat ilk tomchida bilakda jiringlaydi, ekrandagi belgi miltillaydi. Dastlabki kechalarda yonida bo‘lib, bolangizga ko‘maklashasiz.',
+  vib:'Tebranish rejimida soat ovozsiz, faqat bilakda tebranadi. Ogohlantirishni faqat bolangiz sezadi — o‘zi uyg‘onadi va o‘zi turadi.'
+};
+$$('.switch button').forEach(b=>b.onclick=()=>{
+  $$('.switch button').forEach(x=>x.classList.toggle('on',x===b));
+  const m=b.dataset.mode, w=$('#watch');
+  w.classList.toggle('beep',m==='snd'); w.classList.toggle('ring',m==='vib');
+  $('#icSnd').classList.toggle('act',m==='snd'); $('#icVib').classList.toggle('act',m==='vib');
+  $('#waves').classList.toggle('off',m==='vib');
+  $('#modeDesc').textContent = modeText[m];
+});
+
+/* hisoblagich */
+function calc(){
+  const pr=+$('#cPrice').value||0, q=Math.max(1,+$('#cQty').value||1), n=Math.min(7,Math.max(0,+$('#cNights').value||0));
+  const year = pr/q*n*52;
+  $('#cYear').textContent = fmt(year); $('#cMonth').textContent = fmt(year/12);
+}
+['#cPrice','#cQty','#cNights'].forEach(s=>$(s).oninput=calc); calc();
+
+/* sharhlar */
+$$('[data-rv]').forEach(b=>b.onclick=()=>{const r=$('#reviews');r.scrollBy({left:(+b.dataset.rv)*(r.firstElementChild.offsetWidth+20),behavior:'smooth'})});
+
+/* ko'rinish animatsiyalari */
+const io = new IntersectionObserver(es=>es.forEach(e=>{
+  if(!e.isIntersecting) return;
+  const el=e.target; el.classList.add('show'); io.unobserve(el);
+  if(el.id==='phone') $$('#phone .ev').forEach((ev,i)=>setTimeout(()=>ev.classList.add('show'),300+i*650));
+  el.querySelectorAll('.fg').forEach(c=>c.style.strokeDashoffset = 345.4*(1-c.dataset.p/100));
+  el.querySelectorAll('[data-n]').forEach(n=>count(n, +n.dataset.n, n.closest('.ring')?'%':''));
+}),{threshold:.15});
+function count(el,to,suf){const t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/1600);el.textContent=Math.round(to*(1-Math.pow(1-k,3)))+suf;if(k<1)requestAnimationFrame(f)})(t0)}
+$$('.rv,.tl .card,#phone,.happy').forEach(el=>io.observe(el));
+
+/* pastki panel */
+new IntersectionObserver(([e])=>$('#sticky').classList.toggle('show',!e.isIntersecting && e.boundingClientRect.top<0)).observe($('.info .cta'));
+
+/* ===== Modal yordamchilari ===== */
+let openedFrom = '';
+function openModal(id){$('#'+id).classList.add('open');document.body.style.overflow='hidden'}
+function closeModal(id){$('#'+id).classList.remove('open');document.body.style.overflow=''}
+document.addEventListener('keydown', e => { if(e.key==='Escape'){closeModal('modal');closeModal('promo')} });
+$$('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModal(m.id)}));
+
+function openOrder(from, withPromo){
+  openedFrom = from || '';
+  setPkg(pkg);
+  if (withPromo || localStorage.getItem('zr_promo')) $('#fPromo').value = 'ZIYRAK10';
+  $('#formView').hidden=false; $('#okView').hidden=true;
+  openModal('modal'); setTimeout(()=>$('#fName').focus(),60);
+}
+
+/* telefon maskasi */
+function maskPhone(el){
+  el.addEventListener('input', () => {
+    let d = el.value.replace(/\D/g,'');
+    if (!d) { el.value=''; return }
+    if (!d.startsWith('998')) d = '998' + d;
+    d = d.slice(0,12);
+    const p=[d.slice(0,3),d.slice(3,5),d.slice(5,8),d.slice(8,10),d.slice(10,12)].filter(Boolean);
+    el.value = '+' + p.join(' ');
+  });
+}
+['#fPhone','#fPhone2','#pPhone'].forEach(s=>maskPhone($(s)));
+const digits = s => s.replace(/\D/g,'');
+
+/* ===== Lead yuborish ===== */
+async function sendLead(data){
+  const lead = {
+    id: 'ZR-' + Date.now().toString(36).toUpperCase(),
+    vaqt: new Date().toLocaleString('ru-RU',{timeZone:'Asia/Tashkent'}),
+    ...data,
+    sahifa: location.href,
+    qayerdan_bosildi: openedFrom,
+    saytda_soniya: Math.round((Date.now()-pageStart)/1000),
+    qurilma: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Mobil' : 'Kompyuter',
+    brauzer: navigator.userAgent,
+    ekran: `${screen.width}x${screen.height}`,
+    til: navigator.language,
+    ...firstTouch
+  };
+  const all = JSON.parse(localStorage.getItem('zr_leads') || '[]'); all.push(lead);
+  localStorage.setItem('zr_leads', JSON.stringify(all.slice(-50)));
+  if (ORDER_ENDPOINT) {
+    await fetch(ORDER_ENDPOINT, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(lead)});
+  } else {
+    console.warn('ORDER_ENDPOINT sozlanmagan — lead faqat brauzerda saqlandi:', lead);
+  }
+  if (window.fbq) fbq('track', data.turi === 'Buyurtma' ? 'Lead' : 'CompleteRegistration');
+  return lead;
+}
+
+$('#orderForm').onsubmit = async e => {
+  e.preventDefault();
+  if ($('#fHp').value) return;               // spam-bot himoyasi
+  const req = ['#fName','#fRegion','#fDistrict','#fAddr'];
+  let ok = true;
+  req.forEach(s=>{const bad=!$(s).value.trim()||($(s).id==='fName'&&$(s).value.trim().length<2);$(s).classList.toggle('bad',bad);if(bad)ok=false});
+  const ph = digits($('#fPhone').value), ph2 = digits($('#fPhone2').value);
+  $('#fPhone').classList.toggle('bad', ph.length!==12); if (ph.length!==12) ok=false;
+  const ph2bad = ph2.length>3 && ph2.length!==12; $('#fPhone2').classList.toggle('bad', ph2bad); if (ph2bad) ok=false;
+  if(!ok){$('#fErr').style.display='block';$('.modal .bad')?.focus();return}
+  $('#fErr').style.display='none';
+  const b = pkgEl(pkg), q = Math.max(1, Math.min(10, +$('#fQty').value || 1));
+  const btn = $('#fSubmit'); btn.disabled = true; btn.textContent = 'Yuborilmoqda…';
+  try{
+    const lead = await sendLead({
+      turi:'Buyurtma',
+      paket:b.dataset.name, narx:+b.dataset.price, soni:q, jami:+b.dataset.price*q,
+      ism:$('#fName').value.trim(), telefon:'+'+ph, telefon2: ph2.length===12?'+'+ph2:'',
+      telegram:$('#fTg').value.trim(),
+      viloyat:$('#fRegion').value, tuman:$('#fDistrict').value.trim(), manzil:$('#fAddr').value.trim(),
+      bola_yoshi:$('#fAge').value, qulay_vaqt:$('#fTime').value, tolov:$('#fPay').value,
+      promokod:$('#fPromo').value.trim(), izoh:$('#fNote').value.trim()
+    });
+    $('#okId').textContent = lead.id;
+    $('#cartCnt').textContent = q;
+    $('#formView').hidden=true; $('#okView').hidden=false;
+    $('#orderForm').reset(); $('#fPhone').value='+998 ';
+  }catch(err){
+    console.error(err);
+    $('#fErr').textContent='Internet bilan muammo. Qayta urinib ko‘ring yoki bizga qo‘ng‘iroq qiling.';$('#fErr').style.display='block';
+  }finally{ btn.disabled=false; btn.textContent='Buyurtmani tasdiqlash'; }
+};
+
+/* ===== Chegirma popup ===== */
+let pLeft = 120, pInt;
+function showPromo(){
+  if (localStorage.getItem('zr_promo_seen') || $('#modal').classList.contains('open')) return;
+  localStorage.setItem('zr_promo_seen','1'); openModal('promo');
+  pInt = setInterval(()=>{pLeft=Math.max(0,pLeft-1);$('#pTimer').innerHTML=`${p2(pLeft/60)}<small>d</small>:${p2(pLeft%60)}<small>s</small>`;if(!pLeft)clearInterval(pInt)},1000);
+}
+setTimeout(showPromo, 25000);
+document.addEventListener('mouseout', e => { if (!e.relatedTarget && e.clientY < 5) showPromo() });
+$('#promoForm').onsubmit = async e => {
+  e.preventDefault();
+  const name=$('#pName').value.trim(), ph=digits($('#pPhone').value);
+  if(name.length<2 || ph.length!==12){$('#pErr').style.display='block';return}
+  $('#pErr').style.display='none';
+  try{ await sendLead({turi:'Chegirma (popup)', ism:name, telefon:'+'+ph, promokod:'ZIYRAK10'}); }catch(err){console.error(err)}
+  localStorage.setItem('zr_promo','1');
+  $('#pForm').hidden=true; $('#pOk').hidden=false;
+};
+</script>
+</body>
+</html>
