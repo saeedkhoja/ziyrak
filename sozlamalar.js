@@ -1,0 +1,32 @@
+/* =========================================================
+   ZIYRAK — SAYT SOZLAMALARI
+   Narx va havolalarni faqat shu fayldan o'zgartiring.
+   GitHub (telefondan ham): fayl → ✏️ (Edit) → o'zgartiring → "Commit changes".
+   Raqamlarni bo'sh joysiz yozing: 500000 (500 000 emas).
+   ========================================================= */
+window.ZIYRAK = {
+
+  // Mahsulot narxi, so'mda
+  narx: 500000,
+
+  // Chegirmadan oldingi narx (ustidan chizilgan holda ko'rinadi).
+  // Chegirma bo'lmasa 0 qoldiring.
+  eskiNarx: 0,
+
+  // Ariza yuborilgandan keyin mijoz o'tadigan Telegram KANAL havolasi
+  telegramKanal: 'https://t.me/ziyrak_soat',
+
+  // Google Apps Script havolasi (arizalar Google Sheets'ga tushadi). SOZLASH.md ga qarang.
+  // Bo'sh qolsa, arizalar sizga yetib bormaydi!
+  arizaManzili: '',
+
+  // Instagram/Facebook reklama pikseli ID si (ixtiyoriy)
+  fbPixel: '',
+
+  // Galereya suratlari (assets papkasida), tartib bilan
+  suratlar: ['assets/mahsulot-1.webp', 'assets/mahsulot-2.webp', 'assets/mahsulot-3.webp'],
+
+  // Galereya suratlari necha millisekundda almashadi (3000 = 3 soniya)
+  suratAlmashish: 3000
+
+};
