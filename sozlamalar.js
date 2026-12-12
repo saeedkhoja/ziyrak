@@ -13,7 +13,15 @@ window.ZIYRAK = {
   // Chegirma bo'lmasa 0 qoldiring.
   eskiNarx: 0,
 
-  // Ariza yuborilgandan keyin mijoz o'tadigan Telegram KANAL havolasi
+  // "Buyurtma berish" tugmasi bosilganda mijoz yozadigan Telegram akkaunt
+  telegramUsername: 'https://t.me/ziyraksoat',
+
+  // Ariza formasi (ism + telefon) yoqilganmi?
+  // false — tugma to'g'ridan-to'g'ri yuqoridagi Telegram username'ga olib boradi (hozirgi holat)
+  // true  — avval ism va telefon so'raladi, keyin mijoz kanalga o'tadi
+  arizaFormasi: false,
+
+  // Ariza yuborilgandan keyin mijoz o'tadigan Telegram KANAL havolasi (faqat arizaFormasi: true bo'lsa)
   telegramKanal: 'https://t.me/ziyrak_soat',
 
   // Google Apps Script havolasi (arizalar Google Sheets'ga tushadi). SOZLASH.md ga qarang.
