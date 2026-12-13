@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ziyrak — bolangiz uchun quruq tonglar</title>
+<meta name="description" content="Ziyrak signal bilakuzugi: bola tunda o‘zi uyg‘onishni o‘rganadi. Qisqa so‘rovnomani to‘ldiring — mutaxassis bepul maslahat beradi.">
+<meta name="theme-color" content="#FFF8EE">
+<link rel="icon" href="/assets/logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!--
+  V2 — namuna landing (so'rovnoma uslubi).
+  Yangi versiya qilish: shu papkani nusxalang (v3, v4 ...), dizayn va formani xohlagancha o'zgartiring.
+  Formaga istalgan maydon qo'shing — CRM da o'zi paydo bo'ladi. Faqat telefon (type="tel") bo'lishi shart.
+-->
+<style>
+:root{--ink:#2A1E12;--ink-2:#5C4B3A;--muted:#8C7B69;--bg:#FFF8EE;--card:#fff;--line:#F0E3D0;--accent:#F2994A;--accent-d:#DB7F2C;--green:#2E9E6B;--r:20px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Manrope,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;color:var(--ink);text-decoration:none}
+.brand img{width:36px;height:36px;border-radius:10px}
+.price-tag{font-weight:800;background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px}
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:start;padding:28px 0 60px}
+.kicker{display:inline-block;background:#FFE7CF;color:var(--accent-d);font-weight:800;font-size:13px;padding:6px 12px;border-radius:999px;margin-bottom:16px}
+h1{font-size:clamp(30px,4.6vw,50px);line-height:1.08;letter-spacing:-.02em;font-weight:800}
+h1 em{font-style:normal;color:var(--accent-d)}
+.sub{color:var(--ink-2);font-size:18px;margin-top:16px;max-width:520px}
+.photo{margin-top:26px;border-radius:var(--r);overflow:hidden;aspect-ratio:4/3;background:#F5E8D6}
+.photo img{width:100%;height:100%;object-fit:cover}
+.facts{display:flex;gap:22px;margin-top:22px;flex-wrap:wrap}
+.facts div{font-size:14px;color:var(--ink-2)} .facts b{display:block;font-size:22px;color:var(--ink)}
+
+/* so'rovnoma */
+.quiz{background:var(--card);border-radius:26px;padding:28px 26px;box-shadow:0 24px 60px rgba(120,80,30,.12);position:sticky;top:20px}
+.quiz h2{font-size:22px;font-weight:800;line-height:1.25}
+.quiz>p{color:var(--muted);font-size:14.5px;margin:6px 0 18px}
+.f{display:block;margin-bottom:14px}
+.f>span,legend{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.f input,.f select{width:100%;height:50px;border:1.5px solid var(--line);border-radius:14px;padding:0 14px;font:inherit;background:#FFFCF8;outline:none;transition:border-color .15s}
+.f input:focus,.f select:focus{border-color:var(--accent)}
+.was-validated :invalid{border-color:#D64545!important}
+fieldset{border:0;margin-bottom:16px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts label{cursor:pointer}
+.opts input{position:absolute;opacity:0;pointer-events:none}
+.opts span{display:inline-block;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;font-weight:600;font-size:14px;background:#FFFCF8;transition:.15s}
+.opts input:checked+span{background:var(--ink);color:#fff;border-color:var(--ink)}
+.opts input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.btn{width:100%;height:56px;border:0;border-radius:16px;background:var(--accent);color:#fff;font:inherit;font-weight:800;font-size:17px;cursor:pointer;transition:background .15s,transform .1s}
+.btn:hover{background:var(--accent-d)} .btn:active{transform:scale(.98)} .btn:disabled{opacity:.6}
+.note{font-size:12.5px;color:var(--muted);text-align:center;margin-top:10px}
+.hp{position:absolute;left:-9999px}
+.done{text-align:center;padding:30px 0}
+.done .ok{width:64px;height:64px;border-radius:50%;background:#E3F5EC;color:var(--green);display:grid;place-items:center;margin:0 auto 14px;font-size:32px}
+.done h3{font-size:22px} .done p{color:var(--ink-2);margin-top:8px}
+
+section.how{padding:10px 0 70px}
+section.how h2{font-size:30px;font-weight:800;text-align:center;margin-bottom:26px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.steps div{background:#fff;border-radius:var(--r);padding:22px;border:1px solid var(--line)}
+.steps b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#FFE7CF;color:var(--accent-d);margin-bottom:10px}
+.steps h3{font-size:17px;margin-bottom:6px} .steps p{color:var(--ink-2);font-size:15px}
+footer{text-align:center;color:var(--muted);font-size:13px;padding:30px 0 40px}
+@media(max-width:860px){.hero{grid-template-columns:1fr;gap:28px;padding-top:10px}.quiz{position:static}.steps{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/v2/"><img src="/assets/logo.webp" alt="">Ziyrak</a>
+    <span class="price-tag"><span data-narx>500 000</span> so‘m</span>
+  </header>
+
+  <main class="hero">
+    <div>
+      <span class="kicker">Bepul maslahat · 2 daqiqa</span>
+      <h1>Bolangiz tunda <em>o‘zi uyg‘onishni</em> o‘rgansin</h1>
+      <p class="sub">Qisqa so‘rovnomani to‘ldiring — mutaxassisimiz farzandingiz yoshi va holatiga qarab Ziyrak qanday yordam berishini tushuntiradi.</p>
+      <div class="photo"><img src="/assets/mahsulot-2.webp" alt="Ziyrak bilakuzugini taqib uxlayotgan bola"></div>
+      <div class="facts">
+        <div><b>Ilk tomchida</b>signal beradi</div>
+        <div><b>Simsiz</b>sensor va bilakuzuk</div>
+        <div><b>Ovoz / tebranish</b>tanlash mumkin</div>
+      </div>
+    </div>
+
+    <!-- FORMA: maydonlarni xohlagancha qo'shing/o'zgartiring — CRM ga hammasi o'zi boradi -->
+    <form class="quiz" data-lead-form="sorovnoma">
+      <h2>Farzandingiz haqida qisqacha</h2>
+      <p>Javoblaringiz bo‘yicha sizga mos tavsiya beramiz.</p>
+
+      <fieldset>
+        <legend>Bolangiz necha yoshda?</legend>
+        <div class="opts">
+          <label><input type="radio" name="yosh" value="4–5 yosh" required><span>4–5</span></label>
+          <label><input type="radio" name="yosh" value="6–7 yosh"><span>6–7</span></label>
+          <label><input type="radio" name="yosh" value="8–10 yosh"><span>8–10</span></label>
+          <label><input type="radio" name="yosh" value="11 yoshdan katta"><span>11+</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Qanchalik tez-tez bo‘ladi?</legend>
+        <div class="opts">
+          <label><input type="radio" name="chastota" value="Har kecha"><span>Har kecha</span></label>
+          <label><input type="radio" name="chastota" value="Haftada bir necha marta"><span>Haftada bir necha</span></label>
+          <label><input type="radio" name="chastota" value="Ba’zan"><span>Ba’zan</span></label>
+        </div>
+      </fieldset>
+
+      <label class="f"><span>Ismingiz</span><input name="name" autocomplete="name" placeholder="Masalan: Dilnoza" required minlength="2" maxlength="60"></label>
+      <label class="f"><span>Telefon raqam</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="+998 (__) ___-__-__" required></label>
+      <label class="f"><span>Shahar / viloyat</span>
+        <select name="shahar">
+          <option value="">Tanlang</option>
+          <option>Toshkent shahri</option><option>Toshkent viloyati</option><option>Samarqand</option><option>Buxoro</option>
+          <option>Andijon</option><option>Farg‘ona</option><option>Namangan</option><option>Qashqadaryo</option><option>Surxondaryo</option>
+          <option>Xorazm</option><option>Navoiy</option><option>Jizzax</option><option>Sirdaryo</option><option>Qoraqalpog‘iston</option>
+        </select>
+      </label>
+      <label class="f"><span>Qachon qo‘ng‘iroq qilaylik?</span>
+        <select name="aloqa_vaqti"><option>Istalgan vaqt</option><option>Ertalab (9–12)</option><option>Tushdan keyin (12–17)</option><option>Kechqurun (17–21)</option></select>
+      </label>
+      <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button class="btn" type="submit">Maslahat olish</button>
+      <p class="note">Ma’lumotlaringiz uchinchi shaxslarga berilmaydi</p>
+
+      <div class="done" data-lead-done hidden>
+        <div class="ok">✓</div>
+        <h3>Rahmat! Arizangiz qabul qilindi</h3>
+        <p>Mutaxassisimiz tez orada siz bilan bog‘lanadi.</p>
+      </div>
+    </form>
+  </main>
+
+  <section class="how">
+    <h2>Qanday ishlaydi?</h2>
+    <div class="steps">
+      <div><b>1</b><h3>Sensor choyshab ostida</h3><p>Simsiz namlik sensori ilk tomchini darhol sezadi.</p></div>
+      <div><b>2</b><h3>Bilakuzuk uyg‘otadi</h3><p>Ovoz yoki tebranish bilan bolani o‘sha zahoti uyg‘otadi.</p></div>
+      <div><b>3</b><h3>Odat shakllanadi</h3><p>Bir necha hafta ichida bola o‘zi uyg‘onishni o‘rganadi.</p></div>
+    </div>
+  </section>
+</div>
+<footer>© <span id="yr"></span> Ziyrak</footer>
+
+<script src="/sozlamalar.js"></script>
+<script src="/lead.js"></script>
+<script>
+  var C = window.ZIYRAK || {};
+  document.getElementById('yr').textContent = new Date().getFullYear();
+  document.querySelectorAll('[data-narx]').forEach(function (e) { e.textContent = String(C.narx || 500000).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); });
+</script>
+</body>
+</html>

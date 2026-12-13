@@ -1,0 +1,6 @@
+# Vercel faqat landing sahifalarini (/, /v2/, /v3/ ...) chiqaradi.
+# CRM backend va admin panel alohida serverda ishlaydi — saytga chiqmasin.
+crm/
+.claude/
+google-apps-script.gs
+*.md

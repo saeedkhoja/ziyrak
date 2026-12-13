@@ -59,3 +59,9 @@ Token faqat Google serverida turadi, sayt kodida ko'rinmaydi.
 
 Reklama havolasiga manbani qo'shing, masalan:
 `https://sizning-sayt/?utm_source=instagram&utm_campaign=video1`
+
+## 3. Ziyrak CRM va landing versiyalari
+
+Arizalarni operatorlar o'rtasida taqsimlash, holatini kuzatish (Yangi → Bog'lanildi → Qayta aloqa → Sotildi / Sotib bo'lmaydi) va qayta aloqa eslatmalari uchun `crm/` papkasidagi tizim (alohida serverda ishlaydi, Vercel'ga chiqmaydi).
+
+Sayt bir nechta versiyada bo'lishi mumkin: `/` — v1, `/v2/` — v2 va hokazo. Har biri o'z dizayni va formasi bilan; formadagi har qanday maydon (yosh, shahar …) CRM ga o'zi tushadi. Batafsil: [crm/README.md](crm/README.md). Ulangach `sozlamalar.js` da `crmManzili` ni to'ldiring va `arizaFormasi: true` qiling.

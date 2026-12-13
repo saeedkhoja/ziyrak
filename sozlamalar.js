@@ -24,6 +24,11 @@ window.ZIYRAK = {
   // Ariza yuborilgandan keyin mijoz o'tadigan Telegram KANAL havolasi (faqat arizaFormasi: true bo'lsa)
   telegramKanal: 'https://t.me/ziyrak_soat',
 
+  // Ziyrak CRM manzili — arizalar CRM ga lead bo'lib tushadi (crm/README.md ga qarang).
+  // Masalan: 'https://crm.ziyrak.uz/api/public/leads'
+  // Ishlashi uchun yuqorida arizaFormasi: true bo'lishi kerak.
+  crmManzili: '',
+
   // Google Apps Script havolasi (arizalar Google Sheets'ga tushadi). SOZLASH.md ga qarang.
   // Bo'sh qolsa, arizalar sizga yetib bormaydi!
   arizaManzili: '',

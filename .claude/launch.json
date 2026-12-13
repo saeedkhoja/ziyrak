@@ -6,6 +6,12 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "5173", "--bind", "127.0.0.1", "--directory", "D:/ziyrak"],
       "port": 5173
+    },
+    {
+      "name": "crm",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--disable-warning=ExperimentalWarning", "--env-file-if-exists=D:/ziyrak/crm/server/.env", "D:/ziyrak/crm/server/src/index.js"],
+      "port": 4000
     }
   ]
 }

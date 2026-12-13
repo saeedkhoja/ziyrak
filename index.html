@@ -542,10 +542,12 @@ footer p{max-width:520px}
 
 <!-- Narx va havolalar shu faylda: sozlamalar.js -->
 <script src="sozlamalar.js"></script>
+<!-- Arizalarni CRM ga yuboradigan umumiy skript (barcha landing versiyalari uchun) -->
+<script src="lead.js"></script>
 <script>
 const C = Object.assign({
   narx: 500000, eskiNarx: 0, telegramUsername: 'https://t.me/ziyraksoat', arizaFormasi: false,
-  telegramKanal: 'https://t.me/ziyrak_soat', arizaManzili: '', fbPixel: '',
+  telegramKanal: 'https://t.me/ziyrak_soat', crmManzili: '', arizaManzili: '', fbPixel: '',
   suratlar: ['assets/mahsulot-1.webp', 'assets/mahsulot-2.webp', 'assets/mahsulot-3.webp'], suratAlmashish: 3000
 }, window.ZIYRAK || {});
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -602,16 +604,6 @@ new IntersectionObserver(([e]) => $('#bar').classList.toggle('show', !e.isInters
 (() => {
   const REDIRECT_MS = 1600;
 
-  /* reklama manbasini eslab qolish */
-  const qs = new URLSearchParams(location.search), KEYS = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbclid','gclid','ttclid','yclid'];
-  let src = {}; try { src = JSON.parse(localStorage.getItem('zr_src') || '{}'); } catch (e) {}
-  if (KEYS.some(k => qs.get(k)) || !src.first_visit) {
-    src = { first_visit: new Date().toLocaleString('ru-RU'), landing: location.pathname + location.search, referrer: document.referrer || 'to‘g‘ridan-to‘g‘ri' };
-    KEYS.forEach(k => { if (qs.get(k)) src[k] = qs.get(k); });
-    try { localStorage.setItem('zr_src', JSON.stringify(src)); } catch (e) {}
-  }
-  const t0 = Date.now();
-
   /* Facebook pikseli (ixtiyoriy) */
   if (C.fbPixel) {
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
@@ -660,14 +652,6 @@ new IntersectionObserver(([e]) => $('#bar').classList.toggle('show', !e.isInters
   phoneIn.addEventListener('blur', () => { if (phoneIn.value.replace(/\D/g, '').length <= 3) phoneIn.value = ''; });
   nameIn.addEventListener('input', () => $('#fName').classList.remove('bad'));
 
-  const send = lead => {
-    try { const all = JSON.parse(localStorage.getItem('zr_leads') || '[]'); all.push(lead); localStorage.setItem('zr_leads', JSON.stringify(all.slice(-50))); } catch (e) {}
-    if (!C.arizaManzili) { console.warn('arizaManzili bo‘sh (sozlamalar.js) — ariza faqat brauzerda saqlandi', lead); return; }
-    const body = JSON.stringify(lead);
-    const ok = navigator.sendBeacon && navigator.sendBeacon(C.arizaManzili, new Blob([body], { type: 'text/plain;charset=utf-8' }));
-    if (!ok) fetch(C.arizaManzili, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }).catch(() => {});
-  };
-
   form.addEventListener('submit', e => {
     e.preventDefault();
     if (form.company.value) return;
@@ -678,19 +662,13 @@ new IntersectionObserver(([e]) => $('#bar').classList.toggle('show', !e.isInters
     if (badPhone) return phoneIn.focus();
 
     $('#sendBtn').disabled = true;
-    const ua = navigator.userAgent;
-    send(Object.assign({}, src, {
-      id: 'ZR-' + Date.now().toString(36).toUpperCase(),
-      vaqt: new Date().toLocaleString('ru-RU'),
-      turi: 'Ariza → kanal',
-      ism, telefon: '+' + digits,
-      paket: 'Ziyrak bilakuzugi', narx: +C.narx, soni: 1, jami: +C.narx,
-      sahifa: location.pathname, qayerdan_bosildi: from,
-      saytda_soniya: Math.round((Date.now() - t0) / 1000),
-      qurilma: /Mobi|Android|iPhone/i.test(ua) ? 'Telefon' : 'Kompyuter',
-      ekran: screen.width + '×' + screen.height, til: navigator.language,
-      brauzer: /Instagram/i.test(ua) ? 'Instagram' : /FBAN|FBAV/i.test(ua) ? 'Facebook' : /Telegram/i.test(ua) ? 'Telegram' : ''
-    }));
+    /* lead.js: CRM (crmManzili) va Google Sheets (arizaManzili) ga yuboradi */
+    ZiyrakLead.send({
+      site: 'v1', form: 'ariza',
+      fields: { name: ism, phone: '+' + digits },
+      labels: { name: 'Ism familiya', phone: 'Telefon' },
+      meta: { turi: 'Ariza → kanal', paket: 'Ziyrak bilakuzugi', narx: +C.narx, qayerdan_bosildi: from }
+    });
     track('Lead', { value: +C.narx, currency: 'UZS' });
 
     form.hidden = true;

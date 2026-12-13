@@ -1,0 +1,481 @@
+import express from 'express';
+import bcrypt from 'bcryptjs';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { db, STATUSES, now, tx, addEvent, ensureAdmin, getSetting, setSetting } from './db.js';
+import { normalizeIncoming, registerSiteFields, listSites, updateSite, createSite, getSiteByKey, cleanSiteKey, cleanKey } from './sites.js';
+import { signToken, publicUser, requireAuth, requireAdmin } from './auth.js';
+import { vapidPublicKey, saveSubscription, removeSubscription, pushToUser, pushToAdmins, startCallbackScheduler } from './push.js';
+
+ensureAdmin();
+
+const app = express();
+app.set('trust proxy', true);
+app.disable('x-powered-by');
+
+const OPEN = ['yangi', 'boglanildi', 'qayta_aloqa'];
+const STATUS_LABEL = { yangi: 'Yangi', boglanildi: 'Bog‘lanildi', qayta_aloqa: 'Qayta aloqa', sotildi: 'Sotildi', sotib_bolmaydi: 'Sotib bo‘lmaydi' };
+
+class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+const bad = msg => { throw new HttpError(400, msg); };
+const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+// oddiy limit: bir IP dan qisqa vaqtda juda ko'p so'rov
+function rateLimit(max, windowMs) {
+  const hits = new Map();
+  setInterval(() => hits.clear(), windowMs).unref();
+  return (req, res, next) => {
+    const n = (hits.get(req.ip) || 0) + 1;
+    hits.set(req.ip, n);
+    if (n > max) return res.status(429).json({ error: 'Juda ko‘p urinish, birozdan keyin qayta urining' });
+    next();
+  };
+}
+
+const normPhone = p => {
+  let d = String(p || '').replace(/\D/g, '');
+  if (d.length === 9) d = '998' + d;
+  return d.length >= 9 && d.length <= 15 ? '+' + d : null;
+};
+const cleanName = n => String(n || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+const isoOrNull = v => { if (!v) return null; const d = new Date(v); return isNaN(d) ? null : d.toISOString(); };
+
+const cleanFields = f => Object.fromEntries(Object.entries(f && typeof f === 'object' ? f : {}).slice(0, 60)
+  .map(([k, v]) => [cleanKey(k), String(v ?? '').trim().slice(0, 1000)]).filter(([k, v]) => k && v));
+
+const LEAD_SELECT = `SELECT l.*, u.name AS operator_name FROM leads l LEFT JOIN users u ON u.id = l.assigned_to`;
+const rowToLead = r => r && ({ ...r, meta: JSON.parse(r.meta || '{}'), fields: JSON.parse(r.fields || '{}'), callback_notified: !!r.callback_notified });
+const NO_NAME = 'Ismsiz';
+
+function loadLead(id, user) {
+  const lead = db.prepare(`${LEAD_SELECT} WHERE l.id = ?`).get(id);
+  if (!lead) throw new HttpError(404, 'Lead topilmadi');
+  if (user.role !== 'admin' && lead.assigned_to !== user.id) throw new HttpError(403, 'Bu lead sizga biriktirilmagan');
+  return rowToLead(lead);
+}
+
+// Eng kam ochiq leadi bor faol operator
+function leastLoadedOperators(onlyIds) {
+  let ops = db.prepare(`SELECT u.id, u.name, (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ('yangi','boglanildi','qayta_aloqa')) AS load
+                        FROM users u WHERE u.role = 'operator' AND u.active = 1 ORDER BY u.id`).all();
+  if (onlyIds?.length) ops = ops.filter(o => onlyIds.includes(o.id));
+  return ops;
+}
+
+function assignLeads(ids, operatorId, byUser) {
+  const stamp = now();
+  for (const id of ids) {
+    const l = db.prepare('SELECT id, assigned_to FROM leads WHERE id = ?').get(id);
+    if (!l || l.assigned_to === operatorId) continue;
+    db.prepare('UPDATE leads SET assigned_to = ?, assigned_at = ?, updated_at = ? WHERE id = ?')
+      .run(operatorId, operatorId ? stamp : null, stamp, id);
+    const op = operatorId ? db.prepare('SELECT name FROM users WHERE id = ?').get(operatorId) : null;
+    addEvent(id, byUser, 'assigned', { text: op ? op.name : 'Biriktirish olib tashlandi' });
+  }
+}
+
+/* ================= OMMAVIY API: landingdan lead qabul qilish ================= */
+const publicCors = (req, res, next) => {
+  const allowed = (process.env.ALLOWED_ORIGINS || '*').split(',').map(s => s.trim());
+  const origin = req.headers.origin;
+  res.set('Access-Control-Allow-Origin', allowed.includes('*') ? '*' : (allowed.includes(origin) ? origin : allowed[0]));
+  res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+};
+
+app.options('/api/public/leads', publicCors);
+app.post('/api/public/leads', publicCors, rateLimit(20, 10 * 60_000),
+  // landing sendBeacon orqali text/plain yuboradi — har qanday turdagi tanani qabul qilamiz
+  express.text({ type: '*/*', limit: '32kb' }),
+  wrap(async (req, res) => {
+    let body;
+    try { body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body; } catch { bad('JSON noto‘g‘ri'); }
+    if (!body || typeof body !== 'object') bad('Ma’lumot yo‘q');
+    if (body.company || body.fields?.company) return res.json({ ok: true }); // honeypot — bot
+
+    // Har qanday forma: ism va telefon alohida, qolgan maydonlar (yosh, shahar ...) — fields ichida
+    const inc = normalizeIncoming(body);
+    const phone = normPhone(inc.phone);
+    if (!phone) bad('Telefon raqam noto‘g‘ri');
+    const name = cleanName(inc.name);
+    const meta = inc.meta;
+    const source = meta.utm_source || (meta.fbclid ? 'facebook' : meta.gclid ? 'google' : meta.ttclid ? 'tiktok' : meta.brauzer || 'sayt');
+
+    const leadId = tx(() => {
+      const stamp = now();
+      registerSiteFields(inc.site, Object.keys(inc.fields), inc.labels);
+      const r = db.prepare('INSERT INTO leads(public_id, name, phone, site, form, fields, source, meta, created_at, status_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        .run(meta.id || null, name, phone, inc.site, inc.form, JSON.stringify(inc.fields), source, JSON.stringify(meta), stamp, stamp, stamp);
+      const id = Number(r.lastInsertRowid);
+      addEvent(id, null, 'created', { to: 'yangi', text: `${inc.site.toUpperCase()}${inc.form ? ' · ' + inc.form : ''}${meta.qayerdan_bosildi ? ' · ' + meta.qayerdan_bosildi : ''}` });
+      if (getSetting('auto_assign', false)) {
+        const ops = leastLoadedOperators();
+        if (ops.length) {
+          ops.sort((a, b) => a.load - b.load || a.id - b.id);
+          assignLeads([id], ops[0].id, null);
+        }
+      }
+      return id;
+    });
+
+    const lead = db.prepare('SELECT assigned_to FROM leads WHERE id = ?').get(leadId);
+    const note = { title: `Yangi lead · ${inc.site.toUpperCase()}`, body: `${name || NO_NAME}, ${phone}`, url: `/?lead=${leadId}`, tag: `new-${leadId}` };
+    if (lead.assigned_to) pushToUser(lead.assigned_to, note).catch(() => {});
+    pushToAdmins(note).catch(() => {});
+    res.status(201).json({ ok: true, id: leadId });
+  }));
+
+/* ================= Ichki API ================= */
+app.use('/api', express.json({ limit: '200kb' }));
+
+app.get('/api/health', (req, res) => res.json({ ok: true }));
+
+app.post('/api/auth/login', rateLimit(30, 10 * 60_000), (req, res) => {
+  const { login, password, role } = req.body || {};
+  if (!['admin', 'operator'].includes(role)) return res.status(400).json({ error: 'Kirish turini tanlang' });
+  const user = db.prepare('SELECT * FROM users WHERE login = ?').get(String(login || '').trim());
+  if (!user || user.role !== role || !bcrypt.compareSync(String(password || ''), user.password_hash))
+    return res.status(401).json({ error: 'Login, parol yoki kirish turi noto‘g‘ri' });
+  if (!user.active) return res.status(403).json({ error: 'Hisobingiz o‘chirilgan, admin bilan bog‘laning' });
+  res.json({ token: signToken(user), user: publicUser(user) });
+});
+
+app.use('/api', requireAuth);
+
+app.get('/api/me', (req, res) => res.json(publicUser(req.user)));
+
+app.post('/api/me/password', (req, res) => {
+  const { old_password, new_password } = req.body || {};
+  if (!bcrypt.compareSync(String(old_password || ''), req.user.password_hash)) return res.status(400).json({ error: 'Eski parol noto‘g‘ri' });
+  if (String(new_password || '').length < 6) return res.status(400).json({ error: 'Yangi parol kamida 6 belgi bo‘lsin' });
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(new_password, 10), req.user.id);
+  res.json({ ok: true });
+});
+
+/* ---------- Leadlar ---------- */
+app.get('/api/leads', (req, res) => {
+  const { status, operator, q, from, to, site } = req.query;
+  const page = Math.max(1, +req.query.page || 1), limit = Math.min(200, Math.max(1, +req.query.limit || 50));
+  const where = [], args = [];
+  if (req.user.role !== 'admin') { where.push('l.assigned_to = ?'); args.push(req.user.id); }
+  else if (operator === 'none') where.push('l.assigned_to IS NULL');
+  else if (operator) { where.push('l.assigned_to = ?'); args.push(+operator); }
+  if (status && STATUSES.includes(status)) { where.push('l.status = ?'); args.push(status); }
+  if (site) { where.push('l.site = ?'); args.push(String(site)); }
+  if (q) { where.push('(l.name LIKE ? OR l.phone LIKE ? OR l.public_id LIKE ? OR l.fields LIKE ?)'); const s = `%${String(q).trim()}%`; args.push(s, s.replace(/[\s()+-]/g, ''), s, s); }
+  if (from) { where.push('l.created_at >= ?'); args.push(isoOrNull(from)); }
+  if (to) { where.push('l.created_at < ?'); args.push(isoOrNull(to)); }
+  const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  const total = db.prepare(`SELECT COUNT(*) AS n FROM leads l ${w}`).get(...args).n;
+  const items = db.prepare(`${LEAD_SELECT} ${w} ORDER BY l.created_at DESC LIMIT ? OFFSET ?`).all(...args, limit, (page - 1) * limit).map(rowToLead);
+  res.json({ items, total, page, limit });
+});
+
+// Kunlik kanban: ochiq leadlar + shu kunga (yoki o'tib ketgan) qayta aloqalar + shu kuni yopilganlar
+app.get('/api/board', (req, res) => {
+  const from = isoOrNull(req.query.from), to = isoOrNull(req.query.to);
+  if (!from || !to) bad('from/to kerak');
+  const where = [], args = [];
+  if (req.user.role !== 'admin') { where.push('l.assigned_to = ?'); args.push(req.user.id); }
+  else if (req.query.operator === 'none') where.push('l.assigned_to IS NULL');
+  else if (req.query.operator) { where.push('l.assigned_to = ?'); args.push(+req.query.operator); }
+  const scope = where.length ? where.join(' AND ') + ' AND ' : '';
+  const items = db.prepare(`${LEAD_SELECT} WHERE ${scope} (
+      l.status IN ('yangi','boglanildi')
+      OR (l.status = 'qayta_aloqa' AND (l.callback_at IS NULL OR l.callback_at < ?))
+      OR (l.status IN ('sotildi','sotib_bolmaydi') AND l.status_at >= ? AND l.status_at < ?)
+    ) ORDER BY COALESCE(l.callback_at, l.status_at) ASC`).all(...args, to, from, to).map(rowToLead);
+  const later = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE ${scope} l.status = 'qayta_aloqa' AND l.callback_at >= ?`).get(...args, to).n;
+  res.json({ items, later });
+});
+
+app.get('/api/leads/:id', (req, res) => {
+  const lead = loadLead(+req.params.id, req.user);
+  const events = db.prepare(`SELECT e.*, u.name AS user_name FROM lead_events e LEFT JOIN users u ON u.id = e.user_id
+                             WHERE e.lead_id = ? ORDER BY e.at DESC, e.id DESC`).all(lead.id);
+  const duplicates = db.prepare(`${LEAD_SELECT} WHERE l.phone = ? AND l.id != ? ORDER BY l.created_at DESC LIMIT 10`)
+    .all(lead.phone, lead.id).map(r => ({ id: r.id, name: r.name, status: r.status, created_at: r.created_at, operator_name: req.user.role === 'admin' ? r.operator_name : undefined }));
+  res.json({ lead, events, duplicates });
+});
+
+app.post('/api/leads', requireAdmin, (req, res) => {
+  const name = cleanName(req.body.name), phone = normPhone(req.body.phone);
+  if (!phone) bad('Telefon raqam noto‘g‘ri');
+  const site = cleanSiteKey(req.body.site) || 'qolda';
+  const fields = cleanFields(req.body.fields);
+  const opId = req.body.operator_id ? +req.body.operator_id : null;
+  const id = tx(() => {
+    const stamp = now();
+    registerSiteFields(site, Object.keys(fields));
+    const r = db.prepare('INSERT INTO leads(name, phone, site, fields, source, meta, created_at, status_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)')
+      .run(name, phone, site, JSON.stringify(fields), cleanName(req.body.source) || 'qo‘lda', JSON.stringify(req.body.note ? { izoh: String(req.body.note).slice(0, 500) } : {}), stamp, stamp, stamp);
+    const id = Number(r.lastInsertRowid);
+    addEvent(id, req.user.id, 'created', { to: 'yangi', text: 'Qo‘lda qo‘shildi' + (req.body.note ? ': ' + req.body.note : '') });
+    if (opId) assignLeads([id], opId, req.user.id);
+    return id;
+  });
+  if (opId) pushToUser(opId, { title: 'Sizga yangi lead', body: `${name || NO_NAME}, ${phone}`, url: `/?lead=${id}` }).catch(() => {});
+  res.status(201).json(loadLead(id, req.user));
+});
+
+app.patch('/api/leads/:id', (req, res) => {
+  const lead = loadLead(+req.params.id, req.user);
+  const name = req.body.name !== undefined ? cleanName(req.body.name) : lead.name;
+  const phone = req.body.phone !== undefined ? normPhone(req.body.phone) : lead.phone;
+  if (!phone) bad('Telefon raqam noto‘g‘ri');
+  const fields = req.body.fields !== undefined ? cleanFields(req.body.fields) : lead.fields;
+  db.prepare('UPDATE leads SET name = ?, phone = ?, fields = ?, updated_at = ? WHERE id = ?').run(name, phone, JSON.stringify(fields), now(), lead.id);
+  const changes = [];
+  if (name !== lead.name) changes.push(`ism: ${lead.name || '—'} → ${name || '—'}`);
+  if (phone !== lead.phone) changes.push(`telefon: ${lead.phone} → ${phone}`);
+  for (const k of new Set([...Object.keys(lead.fields), ...Object.keys(fields)]))
+    if ((lead.fields[k] || '') !== (fields[k] || '')) changes.push(`${k}: ${lead.fields[k] || '—'} → ${fields[k] || '—'}`);
+  if (changes.length) addEvent(lead.id, req.user.id, 'comment', { text: 'Ma’lumot o‘zgardi — ' + changes.join('; ') });
+  res.json(loadLead(lead.id, req.user));
+});
+
+app.delete('/api/leads/:id', requireAdmin, (req, res) => {
+  db.prepare('DELETE FROM leads WHERE id = ?').run(+req.params.id);
+  res.json({ ok: true });
+});
+
+// Holatni o'zgartirish (kanban swipe shu yerga keladi)
+app.post('/api/leads/:id/status', (req, res) => {
+  const lead = loadLead(+req.params.id, req.user);
+  const { status } = req.body;
+  const comment = String(req.body.comment || '').trim().slice(0, 1000);
+  if (!STATUSES.includes(status)) bad('Holat noto‘g‘ri');
+  let callbackAt = null;
+  if (status === 'qayta_aloqa') {
+    callbackAt = isoOrNull(req.body.callback_at);
+    if (!callbackAt) bad('Qayta aloqa vaqtini belgilang');
+    if (!comment) bad('Qayta aloqa uchun izoh yozing');
+  }
+  if (status === lead.status && status !== 'qayta_aloqa') return res.json(lead);
+  const stamp = now();
+  tx(() => {
+    db.prepare(`UPDATE leads SET status = ?, status_at = ?, updated_at = ?, callback_at = ?, callback_note = ?, callback_notified = 0 WHERE id = ?`)
+      .run(status, status === lead.status ? lead.status_at : stamp, stamp, callbackAt, status === 'qayta_aloqa' ? comment : null, lead.id);
+    addEvent(lead.id, req.user.id, 'status', { from: lead.status, to: status, text: comment || null, callbackAt });
+  });
+  res.json(loadLead(lead.id, req.user));
+});
+
+app.post('/api/leads/:id/comments', (req, res) => {
+  const lead = loadLead(+req.params.id, req.user);
+  const text = String(req.body.text || '').trim().slice(0, 2000);
+  if (!text) bad('Izoh bo‘sh');
+  addEvent(lead.id, req.user.id, 'comment', { text });
+  db.prepare('UPDATE leads SET updated_at = ? WHERE id = ?').run(now(), lead.id);
+  res.status(201).json({ ok: true });
+});
+
+// Admin: tanlangan leadlarni bitta operatorga biriktirish
+app.post('/api/leads/assign', requireAdmin, (req, res) => {
+  const ids = (req.body.ids || []).map(Number).filter(Boolean);
+  const opId = req.body.operator_id ? +req.body.operator_id : null;
+  if (!ids.length) bad('Lead tanlanmagan');
+  if (opId) {
+    const op = db.prepare("SELECT * FROM users WHERE id = ? AND role = 'operator'").get(opId);
+    if (!op) bad('Operator topilmadi');
+  }
+  tx(() => assignLeads(ids, opId, req.user.id));
+  if (opId) pushToUser(opId, { title: 'Sizga yangi leadlar', body: `${ids.length} ta lead biriktirildi`, url: '/' }).catch(() => {});
+  res.json({ ok: true, count: ids.length });
+});
+
+// Admin: leadlarni operatorlarga teng bo'lib berish (eng kam yuklangan operatorga birinchi)
+app.post('/api/leads/distribute', requireAdmin, (req, res) => {
+  let ids = (req.body.ids || []).map(Number).filter(Boolean);
+  if (!ids.length) ids = db.prepare("SELECT id FROM leads WHERE assigned_to IS NULL AND status IN ('yangi','boglanildi','qayta_aloqa') ORDER BY created_at").all().map(r => r.id);
+  const ops = leastLoadedOperators((req.body.operator_ids || []).map(Number));
+  if (!ops.length) bad('Faol operator yo‘q');
+  if (!ids.length) return res.json({ ok: true, result: [] });
+  const plan = new Map(ops.map(o => [o.id, []]));
+  for (const id of ids) {
+    ops.sort((a, b) => a.load - b.load || a.id - b.id);
+    plan.get(ops[0].id).push(id); ops[0].load++;
+  }
+  tx(() => { for (const [opId, list] of plan) assignLeads(list, opId, req.user.id); });
+  const result = [];
+  for (const [opId, list] of plan) {
+    if (!list.length) continue;
+    const op = ops.find(o => o.id === opId);
+    result.push({ operator_id: opId, name: op.name, count: list.length });
+    pushToUser(opId, { title: 'Sizga yangi leadlar', body: `${list.length} ta lead biriktirildi`, url: '/' }).catch(() => {});
+  }
+  res.json({ ok: true, result });
+});
+
+/* ---------- Qayta aloqa eslatmalari ---------- */
+app.get('/api/reminders', (req, res) => {
+  const items = db.prepare(`SELECT id, name, phone, callback_at, callback_note, callback_notified FROM leads
+                            WHERE assigned_to = ? AND status = 'qayta_aloqa' AND callback_at IS NOT NULL
+                            ORDER BY callback_at LIMIT 100`).all(req.user.id);
+  res.json({ items, now: now() });
+});
+
+/* ---------- Foydalanuvchilar (admin) ---------- */
+app.get('/api/users', requireAdmin, (req, res) => {
+  const users = db.prepare(`SELECT u.id, u.login, u.name, u.role, u.active, u.created_at,
+      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ('yangi','boglanildi','qayta_aloqa')) AS open_leads,
+      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id) AS total_leads,
+      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status = 'sotildi') AS sold
+    FROM users u ORDER BY u.role, u.name`).all();
+  res.json(users.map(u => ({ ...u, active: !!u.active })));
+});
+
+app.post('/api/users', requireAdmin, (req, res) => {
+  const login = String(req.body.login || '').trim().toLowerCase();
+  const name = cleanName(req.body.name);
+  const role = req.body.role === 'admin' ? 'admin' : 'operator';
+  const password = String(req.body.password || '');
+  if (!/^[a-z0-9._-]{3,32}$/.test(login)) bad('Login 3–32 belgi: lotin harf, raqam, . _ -');
+  if (name.length < 2) bad('Ism kiritilmagan');
+  if (password.length < 6) bad('Parol kamida 6 belgi bo‘lsin');
+  if (db.prepare('SELECT 1 FROM users WHERE login = ?').get(login)) bad('Bu login band');
+  const r = db.prepare('INSERT INTO users(login, name, password_hash, role) VALUES (?,?,?,?)').run(login, name, bcrypt.hashSync(password, 10), role);
+  res.status(201).json(publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(Number(r.lastInsertRowid))));
+});
+
+app.patch('/api/users/:id', requireAdmin, (req, res) => {
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(+req.params.id);
+  if (!u) throw new HttpError(404, 'Topilmadi');
+  const name = req.body.name !== undefined ? cleanName(req.body.name) : u.name;
+  const active = req.body.active !== undefined ? (req.body.active ? 1 : 0) : u.active;
+  if (name.length < 2) bad('Ism kiritilmagan');
+  if (u.id === req.user.id && !active) bad('O‘zingizni o‘chira olmaysiz');
+  db.prepare('UPDATE users SET name = ?, active = ? WHERE id = ?').run(name, active, u.id);
+  if (req.body.password) {
+    if (String(req.body.password).length < 6) bad('Parol kamida 6 belgi bo‘lsin');
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(String(req.body.password), 10), u.id);
+  }
+  // o'chirilgan operatorning ochiq leadlari bo'sh qoladi — admin qayta taqsimlaydi
+  if (!active && u.role === 'operator' && req.body.release_leads) {
+    const ids = db.prepare("SELECT id FROM leads WHERE assigned_to = ? AND status IN ('yangi','boglanildi','qayta_aloqa')").all(u.id).map(r => r.id);
+    tx(() => assignLeads(ids, null, req.user.id));
+  }
+  res.json(publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(u.id)));
+});
+
+/* ---------- Statistika ---------- */
+app.get('/api/stats', (req, res) => {
+  const from = isoOrNull(req.query.from) || '1970-01-01T00:00:00.000Z';
+  const to = isoOrNull(req.query.to) || '9999-12-31T00:00:00.000Z';
+  const mine = req.user.role !== 'admin';
+  const scope = mine ? 'AND l.assigned_to = ' + Number(req.user.id) : '';
+  const byStatus = Object.fromEntries(STATUSES.map(s => [s, 0]));
+  for (const r of db.prepare(`SELECT status, COUNT(*) AS n FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY status`).all(from, to)) byStatus[r.status] = r.n;
+  const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
+  const unassigned = mine ? 0 : db.prepare("SELECT COUNT(*) AS n FROM leads WHERE assigned_to IS NULL AND status IN ('yangi','boglanildi','qayta_aloqa')").get().n;
+  const overdue = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE status = 'qayta_aloqa' AND callback_at < ? ${scope}`).get(now()).n;
+
+  const operators = mine ? [] : db.prepare(`SELECT u.id, u.name, u.active,
+      SUM(l.id IS NOT NULL) AS total,
+      SUM(l.status = 'yangi') AS yangi, SUM(l.status = 'boglanildi') AS boglanildi, SUM(l.status = 'qayta_aloqa') AS qayta_aloqa,
+      SUM(l.status = 'sotildi') AS sotildi, SUM(l.status = 'sotib_bolmaydi') AS sotib_bolmaydi
+    FROM users u LEFT JOIN leads l ON l.assigned_to = u.id AND l.created_at >= ? AND l.created_at < ?
+    WHERE u.role = 'operator' GROUP BY u.id ORDER BY sotildi DESC, total DESC`).all(from, to);
+
+  const sources = db.prepare(`SELECT COALESCE(source,'—') AS source, COUNT(*) AS total, SUM(status='sotildi') AS sold
+    FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY source ORDER BY total DESC LIMIT 12`).all(from, to);
+
+  // landing versiyalari bo'yicha (qaysi dizayn yaxshiroq sotadi)
+  const sites = db.prepare(`SELECT COALESCE(l.site,'—') AS site, s.name, COUNT(*) AS total, SUM(l.status='sotildi') AS sold, SUM(l.status='sotib_bolmaydi') AS lost
+    FROM leads l LEFT JOIN sites s ON s.key = l.site WHERE l.created_at >= ? AND l.created_at < ? ${scope} GROUP BY l.site ORDER BY total DESC`).all(from, to);
+
+  // kunlar kesimida (Toshkent vaqti, UTC+5)
+  const daily = db.prepare(`SELECT date(created_at, '+5 hours') AS day, COUNT(*) AS total, SUM(status='sotildi') AS sold
+    FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY day ORDER BY day`).all(from, to);
+
+  res.json({ total, byStatus, unassigned, overdue, operators, sources, sites, daily });
+});
+
+/* ---------- Faoliyat jurnali (admin hamma jarayonni ko'radi) ---------- */
+app.get('/api/events', requireAdmin, (req, res) => {
+  const limit = Math.min(200, +req.query.limit || 50);
+  const where = [], args = [];
+  if (req.query.before) { where.push('e.id < ?'); args.push(+req.query.before); }
+  if (req.query.user) { where.push('e.user_id = ?'); args.push(+req.query.user); }
+  const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  const items = db.prepare(`SELECT e.*, u.name AS user_name, l.name AS lead_name, l.phone AS lead_phone
+    FROM lead_events e LEFT JOIN users u ON u.id = e.user_id JOIN leads l ON l.id = e.lead_id
+    ${w} ORDER BY e.id DESC LIMIT ?`).all(...args, limit);
+  res.json({ items });
+});
+
+/* ---------- Saytlar (landing versiyalari) va forma maydonlari ---------- */
+app.get('/api/sites', (req, res) => res.json(listSites()));
+app.post('/api/sites', requireAdmin, (req, res) => {
+  try { res.status(201).json(createSite(req.body || {})); } catch (e) { bad(e.message); }
+});
+app.put('/api/sites/:id', requireAdmin, (req, res) => {
+  const s = updateSite(+req.params.id, req.body || {});
+  if (!s) throw new HttpError(404, 'Sayt topilmadi');
+  res.json(s);
+});
+app.delete('/api/sites/:id', requireAdmin, (req, res) => {
+  const s = db.prepare('SELECT key FROM sites WHERE id = ?').get(+req.params.id);
+  if (!s) throw new HttpError(404, 'Sayt topilmadi');
+  if (db.prepare('SELECT 1 FROM leads WHERE site = ? LIMIT 1').get(s.key)) bad('Bu saytdan leadlar bor — o‘chirib bo‘lmaydi');
+  db.prepare('DELETE FROM sites WHERE id = ?').run(+req.params.id);
+  res.json({ ok: true });
+});
+
+/* ---------- Excel uchun CSV eksport (dinamik ustunlar bilan) ---------- */
+app.get('/api/export/leads', requireAdmin, (req, res) => {
+  const where = [], args = [];
+  if (req.query.site) { where.push('l.site = ?'); args.push(String(req.query.site)); }
+  if (req.query.status) { where.push('l.status = ?'); args.push(String(req.query.status)); }
+  const rows = db.prepare(`${LEAD_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY l.created_at DESC`).all(...args).map(rowToLead);
+  const labelOf = {};
+  for (const s of listSites()) for (const f of s.fields) labelOf[f.key] ??= f.label;
+  const fieldKeys = [...new Set(rows.flatMap(r => Object.keys(r.fields)))];
+  const head = ['ID', 'Sayt', 'Forma', 'Ism', 'Telefon', ...fieldKeys.map(k => labelOf[k] || k), 'Holat', 'Operator', 'Manba', 'Kampaniya', 'Kelgan vaqti', 'Qayta aloqa'];
+  const esc = v => { const s = String(v ?? ''); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const lines = [head, ...rows.map(r => [r.id, r.site, r.form, r.name, r.phone, ...fieldKeys.map(k => r.fields[k]), STATUS_LABEL[r.status], r.operator_name, r.source, r.meta.utm_campaign, r.created_at, r.callback_at])];
+  res.set('Content-Type', 'text/csv; charset=utf-8');
+  res.set('Content-Disposition', `attachment; filename="leadlar-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send('\uFEFF' + lines.map(l => l.map(esc).join(';')).join('\n'));
+});
+
+/* ---------- Sozlamalar ---------- */
+app.get('/api/settings', requireAdmin, (req, res) => res.json({ auto_assign: getSetting('auto_assign', false) }));
+app.put('/api/settings', requireAdmin, (req, res) => {
+  if (req.body.auto_assign !== undefined) setSetting('auto_assign', !!req.body.auto_assign);
+  res.json({ auto_assign: getSetting('auto_assign', false) });
+});
+
+/* ---------- Push ---------- */
+app.get('/api/push/key', (req, res) => res.json({ key: vapidPublicKey }));
+app.post('/api/push/subscribe', (req, res) => { saveSubscription(req.user.id, req.body); res.json({ ok: true }); });
+app.post('/api/push/unsubscribe', (req, res) => { removeSubscription(req.body.endpoint); res.json({ ok: true }); });
+app.post('/api/push/test', wrap(async (req, res) => {
+  const n = await pushToUser(req.user.id, { title: 'Ziyrak CRM', body: 'Bildirishnomalar ishlayapti ✅', url: '/' });
+  res.json({ ok: true, devices: n });
+}));
+
+app.use('/api', (req, res) => res.status(404).json({ error: 'Topilmadi' }));
+
+/* ---------- React ilova (build qilingan) ---------- */
+const DIST = join(import.meta.dirname, '..', '..', 'web', 'dist');
+if (existsSync(DIST)) {
+  app.use(express.static(DIST, { index: false, maxAge: '1h', setHeaders: (res, p) => { if (p.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); } }));
+  app.get(/^\/(?!api\/).*/, (req, res) => res.sendFile(join(DIST, 'index.html')));
+}
+
+app.use((err, req, res, next) => {
+  if (!(err instanceof HttpError)) console.error(err);
+  res.status(err.status || 500).json({ error: err.status ? err.message : 'Serverda xato' });
+});
+
+const PORT = +process.env.PORT || 4000;
+app.listen(PORT, () => {
+  console.log(`Ziyrak CRM: http://localhost:${PORT}`);
+  console.log(`Landing uchun lead API: POST http://localhost:${PORT}/api/public/leads`);
+  startCallbackScheduler();
+});
+
+export { STATUS_LABEL, OPEN };
