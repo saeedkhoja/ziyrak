@@ -7,7 +7,7 @@
 window.ZIYRAK = {
 
   // Mahsulot narxi, so'mda
-  narx: 699000,
+  narx: 600000,
 
   // Chegirmadan oldingi narx (ustidan chizilgan holda ko'rinadi).
   // Chegirma bo'lmasa 0 qoldiring.
