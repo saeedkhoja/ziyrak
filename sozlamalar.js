@@ -17,17 +17,17 @@ window.ZIYRAK = {
   telegramUsername: 'https://t.me/ziyraksoat',
 
   // Ariza formasi (ism + telefon) yoqilganmi?
-  // false — tugma to'g'ridan-to'g'ri yuqoridagi Telegram username'ga olib boradi (hozirgi holat)
-  // true  — avval ism va telefon so'raladi, keyin mijoz kanalga o'tadi
-  arizaFormasi: false,
+  // true  — "Buyurtma berish" ism va telefonni so'raydi → lead CRM ga tushadi → mijoz kanalga obuna bo'lishga undaladi
+  // false — tugma to'g'ridan-to'g'ri yuqoridagi Telegram username'ga olib boradi
+  // Eslatma: crmManzili (yoki arizaManzili) bo'sh bo'lsa, forma baribir ochilmaydi — leadlar yo'qolmasin deb.
+  arizaFormasi: true,
 
-  // Ariza yuborilgandan keyin mijoz o'tadigan Telegram KANAL havolasi (faqat arizaFormasi: true bo'lsa)
+  // Ariza yuborilgandan keyin mijoz obuna bo'ladigan Telegram KANAL havolasi
   telegramKanal: 'https://t.me/ziyrak_soat',
 
   // Ziyrak CRM manzili — arizalar CRM ga lead bo'lib tushadi (crm/README.md ga qarang).
-  // Masalan: 'https://crm.ziyrak.uz/api/public/leads'
-  // Ishlashi uchun yuqorida arizaFormasi: true bo'lishi kerak.
-  crmManzili: '',
+  // CRM domeni + /api/public/leads, masalan: 'https://crm.ziyrak.uz/api/public/leads'
+  crmManzili: 'https://ziyrak.calora.uz/api/public/leads',
 
   // Google Apps Script havolasi (arizalar Google Sheets'ga tushadi). SOZLASH.md ga qarang.
   // Bo'sh qolsa, arizalar sizga yetib bormaydi!

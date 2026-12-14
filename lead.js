@@ -12,6 +12,7 @@
      - data-site="v2"      — sayt kaliti (berilmasa manzildan olinadi: /v2/ → v2, / → v1)
      - data-redirect="..." — yuborilgach shu manzilga o'tadi ("kanal" — sozlamalar.js dagi telegramKanal)
      - [data-lead-done]    — forma ichidagi/yonidagi "Rahmat" bloki, yuborilgach ko'rsatiladi
+     - <a data-kanal>      — havolasi o'zi sozlamalar.js dagi telegramKanal bo'ladi (obuna tugmasi)
      - type="tel" maydonlar o'zi +998 (90) 123-45-67 ko'rinishga keladi
 
    Qo'lda yuborish: ZiyrakLead.send({ form: 'quiz', fields: { phone: '+998...', yosh: '7' } })
@@ -144,7 +145,11 @@
     });
   }
 
-  function init() { Array.prototype.forEach.call(document.querySelectorAll('form[data-lead-form]'), attach); }
+  function init() {
+    Array.prototype.forEach.call(document.querySelectorAll('form[data-lead-form]'), attach);
+    // [data-kanal] havolalari — sozlamalar.js dagi telegramKanal (obuna tugmalari)
+    if (C.telegramKanal) Array.prototype.forEach.call(document.querySelectorAll('a[data-kanal]'), function (a) { a.href = C.telegramKanal; });
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
   window.ZiyrakLead = { send: send, attach: attach, fmtPhone: fmtPhone, maskPhone: maskPhone };

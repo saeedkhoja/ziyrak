@@ -219,6 +219,12 @@ footer p{max-width:520px}
 .done .load{height:3px;background:var(--bg);border-radius:3px;overflow:hidden;margin:18px 0}
 .done .load i{display:block;height:100%;width:0;background:var(--tg)}
 .done.run .load i{width:100%;transition:width var(--t,1.6s) linear}
+.done .sub{text-align:left;background:var(--bg);border-radius:16px;padding:16px 18px;margin:16px 0 14px}
+.done .sub b{display:block;font-size:15px;margin-bottom:10px}
+.done .sub ul{list-style:none;display:grid;gap:8px}
+.done .sub li{display:flex;gap:10px;font-size:14px;color:var(--ink-2)}
+.done .sub li svg{width:18px;height:18px;color:#12B76A;margin-top:1px}
+.done .hint b{color:var(--ink)}
 
 /* ---------- Pastki panel ---------- */
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:14px}
@@ -451,9 +457,12 @@ footer p{max-width:520px}
       <h2 class="h2">Qanday buyurtma beriladi?</h2>
     </div>
     <div class="order rv">
-      <div><b>Telegram’da yozasiz</b><p>“Buyurtma berish” tugmasini bosing — Telegram ochiladi, bizga to‘g‘ridan-to‘g‘ri yozasiz.</p></div>
-      <div><b>Javob beramiz</b><p>Savollaringizga javob beramiz, manzil va qulay vaqtni aniqlaymiz.</p></div>
-      <div><b>Yetkazib beramiz</b><p>O‘zbekiston bo‘ylab. Muddat va yetkazish shartlarini yozishmada aytamiz.</p></div>
+      <div data-rejim="tg"><b>Telegram’da yozasiz</b><p>“Buyurtma berish” tugmasini bosing — Telegram ochiladi, bizga to‘g‘ridan-to‘g‘ri yozasiz.</p></div>
+      <div data-rejim="tg"><b>Javob beramiz</b><p>Savollaringizga javob beramiz, manzil va qulay vaqtni aniqlaymiz.</p></div>
+      <div data-rejim="tg"><b>Yetkazib beramiz</b><p>O‘zbekiston bo‘ylab. Muddat va yetkazish shartlarini yozishmada aytamiz.</p></div>
+      <div data-rejim="forma" hidden><b>Ariza qoldirasiz</b><p>“Buyurtma berish” tugmasini bosing va ism hamda telefon raqamingizni yozing — 20 soniya.</p></div>
+      <div data-rejim="forma" hidden><b>Operator qo‘ng‘iroq qiladi</b><p>Savollaringizga javob beradi, manzil va qulay vaqtni aniqlaydi.</p></div>
+      <div data-rejim="forma" hidden><b>Yetkazib beramiz</b><p>O‘zbekiston bo‘ylab. Muddat va yetkazish shartlarini operator aytadi.</p></div>
     </div>
   </div>
 </section>
@@ -475,8 +484,8 @@ footer p{max-width:520px}
       <details><summary>Ovoz yoki tebranish — qaysi biri yaxshi?</summary><div class="a">Chuqur uxlaydigan bolalar uchun ovoz rejimi qulay — uni ota-ona ham eshitadi. Xonada boshqalar uxlayotgan bo‘lsa, tebranish rejimini tanlang. Rejimni bilakuzukda o‘zingiz tanlaysiz.</div></details>
       <details><summary>Qanday zaryadlanadi?</summary><div class="a">To‘plamdagi magnitli kabel bilan. Kabelni bilakuzuk orqasidagi kontaktlarga yaqinlashtirsangiz, o‘zi yopishib ulanadi.</div></details>
       <details><summary>Qutida nimalar bor?</summary><div class="a">Bilakuzuk, simsiz namlik sensori va magnitli zaryadlash kabeli.</div></details>
-      <details><summary>Qanday buyurtma beraman?</summary><div class="a">“Buyurtma berish” tugmasini bosing — Telegram ochiladi. Bizga yozing: savollaringizga javob beramiz va buyurtmani rasmiylashtiramiz.</div></details>
-      <details><summary>Yetkazib berish va to‘lov qanday?</summary><div class="a">O‘zbekiston bo‘ylab yetkazib beramiz. Muddat, yetkazish narxi va to‘lov usulini Telegram’da yozganingizda aniq aytamiz.</div></details>
+      <details><summary>Qanday buyurtma beraman?</summary><div class="a"><span data-rejim="tg">“Buyurtma berish” tugmasini bosing — Telegram ochiladi. Bizga yozing: savollaringizga javob beramiz va buyurtmani rasmiylashtiramiz.</span><span data-rejim="forma" hidden>“Buyurtma berish” tugmasini bosing, ism va telefon raqamingizni qoldiring. Operatorimiz qo‘ng‘iroq qilib, savollaringizga javob beradi va buyurtmani rasmiylashtiradi.</span></div></details>
+      <details><summary>Yetkazib berish va to‘lov qanday?</summary><div class="a">O‘zbekiston bo‘ylab yetkazib beramiz. Muddat, yetkazish narxi va to‘lov usulini <span data-rejim="tg">Telegram’da yozganingizda</span><span data-rejim="forma" hidden>operator qo‘ng‘iroq qilganda</span> aniq aytamiz.</div></details>
       <details><summary>Shifokorga murojaat qilish kerakmi?</summary><div class="a">Ha, avval pediatr yoki urolog bilan maslahatlashish tavsiya qilinadi. Ziyrak — yordamchi qurilma, u tibbiy tashxis yoki davolash o‘rnini bosmaydi.</div></details>
     </div>
   </div>
@@ -488,7 +497,8 @@ footer p{max-width:520px}
     <div class="rv">
       <span class="eyebrow" style="color:rgba(255,255,255,.55)">Ziyrak</span>
       <h2 class="h2">Quruq tonglar <span>bugundan boshlanadi.</span></h2>
-      <p class="lead">Telegram’da yozing — savollaringizga javob beramiz va buyurtmani rasmiylashtiramiz.</p>
+      <p class="lead" data-rejim="tg">Telegram’da yozing — savollaringizga javob beramiz va buyurtmani rasmiylashtiramiz.</p>
+      <p class="lead" data-rejim="forma" hidden>Ariza qoldiring — operatorimiz qo‘ng‘iroq qilib, savollaringizga javob beradi va buyurtmani rasmiylashtiradi.</p>
       <div class="price"><b><span data-narx>500 000</span><small>so‘m</small></b><s data-eski hidden></s><span class="off" data-chegirma hidden></span></div>
       <a class="btn light" data-lead="final" data-tg href="https://t.me/ziyraksoat"><svg style="color:var(--tg)"><use href="#tg"/></svg>Buyurtma berish</a>
       <ul>
@@ -533,9 +543,18 @@ footer p{max-width:520px}
     <div class="done" id="done" hidden>
       <div class="ok"><svg class="i"><use href="#check"/></svg></div>
       <h3>Rahmat, <span id="doneName"></span>!</h3>
-      <p class="why">Arizangiz qabul qilindi, operator siz bilan bog‘lanadi. Hozir Telegram kanalimizga o‘tasiz — <b>obuna bo‘lishni unutmang</b>.</p>
+      <p class="why">Arizangiz qabul qilindi. Operatorimiz <b id="donePhone"></b> raqamiga tez orada qo‘ng‘iroq qiladi.</p>
+      <div class="sub">
+        <b>Oxirgi qadam — Telegram kanalimizga obuna bo‘ling:</b>
+        <ul>
+          <li><svg class="i"><use href="#check"/></svg>Qurilmadan to‘g‘ri foydalanish bo‘yicha maslahatlar</li>
+          <li><svg class="i"><use href="#check"/></svg>Boshqa ota-onalarning natijalari va fikrlari</li>
+          <li><svg class="i"><use href="#check"/></svg>Chegirma va yangiliklarni birinchi bo‘lib bilasiz</li>
+        </ul>
+      </div>
+      <a class="btn" id="goBtn" data-kanal href="https://t.me/ziyrak_soat"><svg><use href="#tg"/></svg>Kanalga obuna bo‘lish</a>
       <div class="load"><i></i></div>
-      <a class="btn" id="goBtn" data-kanal href="https://t.me/ziyrak_soat"><svg><use href="#tg"/></svg>Telegram kanalga o‘tish</a>
+      <p class="hint" id="autoGo"><span>Kanal <b id="goSec">6</b> soniyada o‘zi ochiladi</span></p>
     </div>
   </div>
 </div>
@@ -561,6 +580,12 @@ $$('[data-eski]').forEach(e => { e.hidden = !hasOld; if (hasOld) e.textContent =
 $$('[data-chegirma]').forEach(e => { e.hidden = !hasOld; if (hasOld) e.textContent = '−' + Math.round((1 - C.narx / C.eskiNarx) * 100) + '%'; });
 $$('[data-kanal]').forEach(a => a.href = C.telegramKanal);
 $$('[data-tg]').forEach(a => a.href = C.telegramUsername);
+
+/* Ariza formasi faqat arizalar boradigan joy (CRM yoki Google Sheets) bo'lsa yoqiladi —
+   aks holda leadlar yo'qolmasin deb tugmalar Telegram username'ga olib boradi */
+const FORMA = !!C.arizaFormasi && !!(C.crmManzili || C.arizaManzili);
+if (C.arizaFormasi && !FORMA) console.warn('arizaFormasi: true, lekin crmManzili ham, arizaManzili ham bo‘sh — tugmalar Telegram’ga olib boradi');
+$$('[data-rejim]').forEach(e => e.hidden = e.dataset.rejim !== (FORMA ? 'forma' : 'tg'));
 document.title = `Ziyrak — enurez signal bilakuzugi · ${som(C.narx)} so‘m`;
 
 /* ===== Galereya: suratlar o'zi almashadi ===== */
@@ -602,7 +627,7 @@ new IntersectionObserver(([e]) => $('#bar').classList.toggle('show', !e.isInters
 
 /* ===== ARIZA → TELEGRAM KANAL ===== */
 (() => {
-  const REDIRECT_MS = 1600;
+  const REDIRECT_MS = 6000; // "Rahmat" oynasidan keyin kanal o'zi ochilguncha
 
   /* Facebook pikseli (ixtiyoriy) */
   if (C.fbPixel) {
@@ -613,6 +638,7 @@ new IntersectionObserver(([e]) => $('#bar').classList.toggle('show', !e.isInters
 
   const sheet = $('#sheet'), form = $('#leadForm'), nameIn = form.ism, phoneIn = form.telefon;
   let from = '', lastFocus = null;
+  let stopAuto = () => {}; // kanalga avtomatik o'tishni to'xtatish
   const open = where => {
     from = where; lastFocus = document.activeElement;
     sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false');
@@ -621,6 +647,7 @@ new IntersectionObserver(([e]) => $('#bar').classList.toggle('show', !e.isInters
     track('InitiateCheckout');
   };
   const close = () => {
+    stopAuto();
     sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true');
     document.documentElement.style.overflow = '';
     if (lastFocus) lastFocus.focus({ preventScroll: true });
@@ -628,7 +655,7 @@ new IntersectionObserver(([e]) => $('#bar').classList.toggle('show', !e.isInters
   document.addEventListener('click', e => {
     const a = e.target.closest('[data-lead]'); if (!a) return;
     /* arizaFormasi: false — tugma to'g'ridan-to'g'ri Telegram username'ga olib boradi */
-    if (!C.arizaFormasi) { track('Contact', { content_name: a.dataset.lead }); return; }
+    if (!FORMA) { track('Contact', { content_name: a.dataset.lead }); return; }
     e.preventDefault(); open(a.dataset.lead);
   });
   sheet.addEventListener('click', e => { if (e.target === sheet || e.target.closest('[data-close]')) close(); });
@@ -673,11 +700,19 @@ new IntersectionObserver(([e]) => $('#bar').classList.toggle('show', !e.isInters
 
     form.hidden = true;
     $('#doneName').textContent = ism.split(' ')[0];
+    $('#donePhone').textContent = phoneIn.value;
     const done = $('#done'); done.hidden = false;
     done.style.setProperty('--t', REDIRECT_MS + 'ms');
     requestAnimationFrame(() => requestAnimationFrame(() => done.classList.add('run')));
-    setTimeout(() => { location.href = C.telegramKanal; }, REDIRECT_MS);
+    $('#goBtn').focus({ preventScroll: true });
+
+    /* kanalga avtomatik o'tish (sanoq bilan); oyna yopilsa — to'xtaydi */
+    let left = Math.round(REDIRECT_MS / 1000);
+    const tick = setInterval(() => { left--; $('#goSec').textContent = Math.max(left, 0); }, 1000);
+    const go = setTimeout(() => { clearInterval(tick); track('Subscribe', { content_name: 'kanal (avto)' }); location.href = C.telegramKanal; }, REDIRECT_MS);
+    stopAuto = () => { clearTimeout(go); clearInterval(tick); $('#autoGo').hidden = true; done.classList.remove('run'); };
   });
+  $('#goBtn').addEventListener('click', () => { stopAuto(); track('Subscribe', { content_name: 'kanal (tugma)' }); });
 })();
 </script>
 </body>
