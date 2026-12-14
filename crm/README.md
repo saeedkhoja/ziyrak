@@ -51,6 +51,15 @@ Ishlab chiqish rejimi (kod o'zgarganda avtomatik yangilanadi): bir oynada `npm r
 4. Domen (masalan `crm.ziyrak.uz`) ni Caddy yoki Nginx orqali 4000-portga yo'naltiring. **HTTPS shart** — busiz push bildirishnomalar ishlamaydi.
 5. Zaxira nusxa: `server/data/` papkasini muntazam nusxalang (baza va push kalitlari shu yerda).
 
+## Docker orqali (production)
+
+```powershell
+docker build -t ziyrak-crm crm
+docker run --init -p 4000:4000 -e ADMIN_PASSWORD=kuchli-parol -v ziyrak-crm-data:/data ziyrak-crm
+```
+
+`main` ga push qilinganda (`crm/` o'zgarsa) GitHub Actions (`.github/workflows/crm-image.yml`) image'ni yig'ib `ghcr.io/<owner>/ziyrak-crm:latest` ga yuklaydi. Server: [calora-infra](https://github.com/Calora-Ecosystem/calora-infra) → Actions → **Infra Deploy** (`ci_type=app`, `environment=main`, `service=ziyrak-crm`). Baza serverda `$DATA_DIR/ziyrak-crm/` papkasida — uni muntazam zaxiralang.
+
 ## Arxitektura: ko'p landing + bitta CRM
 
 ```

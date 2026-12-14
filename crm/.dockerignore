@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.log
+server/data
+Dockerfile
+.dockerignore
+.gitignore
+README.md
