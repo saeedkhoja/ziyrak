@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { STATUS } from './lib.js';
 
 const PATHS = {
@@ -25,7 +25,23 @@ const PATHS = {
   up: 'M18 15l-6-6-6 6',
   down: 'M6 9l6 6 6-6',
   split: 'M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5',
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  filter: 'M22 3H2l8 9.46V19l4 2v-8.54L22 3z',
+  check: 'M20 6 9 17l-5-5',
 };
+
+/* Ekran o'lchami (mobil / kompyuter) */
+export function useMedia(q) {
+  const [m, setM] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(q), h = () => setM(mq.matches);
+    mq.addEventListener('change', h);
+    return () => mq.removeEventListener('change', h);
+  }, [q]);
+  return m;
+}
+export const MOBILE = '(max-width: 899px)';
+export const useMobile = () => useMedia(MOBILE);
 
 export function Icon({ name, size = 18, ...p }) {
   return (

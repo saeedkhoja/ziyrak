@@ -2,22 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
 import { api, STATUSES, STATUS, dayRange, addDays, startOfDay, fmtDate, dayLabel, fmtTime, fmtPhone, ago, leadFields, displayName } from '../lib.js';
-import { Icon, Empty, Spinner } from '../ui.jsx';
-
-function useMedia(q) {
-  const [m, setM] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(q), h = () => setM(mq.matches);
-    mq.addEventListener('change', h);
-    return () => mq.removeEventListener('change', h);
-  }, [q]);
-  return m;
-}
+import { Icon, Empty, Spinner, useMobile } from '../ui.jsx';
 
 export default function Board() {
   const { user, version, changeStatus, operators } = useApp();
   const admin = user.role === 'admin';
-  const mobile = useMedia('(max-width: 899px)');
+  const mobile = useMobile();
+  const [hint, setHint] = useState(() => localStorage.getItem('zr_swipehint') !== '0');
   const [sp, setSp] = useSearchParams();
   const [day, setDay] = useState(() => startOfDay(new Date()));
   const [op, setOp] = useState('');
@@ -75,7 +66,12 @@ export default function Board() {
               </button>
             ))}
           </div>
-          <p className="swipe-hint">Kartani <b>o‘ngga</b> suring — keyingi holat, <b>chapga</b> — oldingi. Uzoqroq sursangiz bir nechta holat o‘tadi.</p>
+          {hint && (
+            <p className="swipe-hint">
+              <span>Kartani <b>o‘ngga</b> suring — keyingi holat, <b>chapga</b> — oldingi. Uzoqroq sursangiz bir nechta holat o‘tadi.</span>
+              <button className="icon-btn" aria-label="Yashirish" onClick={() => { localStorage.setItem('zr_swipehint', '0'); setHint(false); }}><Icon name="x" size={16} /></button>
+            </p>
+          )}
           <div className="mlist">
             {cols[tab].map(l => <LeadCard key={l.id} lead={l} admin={admin} onOpen={() => open(l.id)} onMove={to => move(l, to)} />)}
             {!cols[tab].length && <Empty>{tab === 'yangi' ? 'Yangi lead yo‘q' : 'Bu holatda lead yo‘q'}</Empty>}

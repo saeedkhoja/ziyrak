@@ -12,6 +12,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["--disable-warning=ExperimentalWarning", "--env-file-if-exists=D:/ziyrak/crm/server/.env", "D:/ziyrak/crm/server/src/index.js"],
       "port": 4000
+    },
+    {
+      "name": "crm-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "D:/ziyrak/crm/web", "run", "dev"],
+      "port": 5174
     }
   ]
 }

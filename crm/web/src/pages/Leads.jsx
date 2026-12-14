@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, getToken, STATUSES, fmtTime, fmtPhone, leadFields, displayName } from '../lib.js';
-import { Icon, Modal, StatusPill, Spinner, Empty } from '../ui.jsx';
+import { api, getToken, STATUSES, STATUS, fmtTime, fmtPhone, leadFields, displayName } from '../lib.js';
+import { Icon, Modal, StatusPill, Spinner, Empty, useMobile } from '../ui.jsx';
 
 export default function Leads() {
   const { version, bump, toast, operators, sites } = useApp();
@@ -12,6 +12,9 @@ export default function Leads() {
   const [sel, setSel] = useState(new Set());
   const [target, setTarget] = useState('');
   const [adding, setAdding] = useState(false);
+  const mobile = useMobile();
+  const [showF, setShowF] = useState(false);
+  const nF = ['site', 'status', 'operator'].filter(k => f[k]).length;
 
   useEffect(() => {
     const t = setTimeout(() => api('/leads', { query: { ...f, limit: 50 } }).then(setData).catch(e => toast(e.message, { type: 'err' })), f.q ? 250 : 0);
@@ -50,17 +53,22 @@ export default function Leads() {
     <div className="page">
       <header className="page-head">
         <h1>Leadlar {data && <span className="muted">{data.total}</span>}</h1>
-        <div className="row">
+        <div className="row head-actions">
           <button className="btn ghost" onClick={exportCsv} title="Excel’da ochiladigan CSV fayl"><Icon name="download" size={16} />Excel</button>
           <button className="btn ghost" onClick={distribute} title="Tanlanganlarni, hech narsa tanlanmagan bo‘lsa barcha taqsimlanmagan leadlarni operatorlarga teng bo‘ladi">
-            <Icon name="split" size={16} />{sel.size ? `Tanlanganlarni teng bo‘lish (${sel.size})` : 'Taqsimlanmaganlarni teng bo‘lish'}
+            <Icon name="split" size={16} />{mobile ? 'Teng bo‘lish' : sel.size ? `Tanlanganlarni teng bo‘lish (${sel.size})` : 'Taqsimlanmaganlarni teng bo‘lish'}
           </button>
-          <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Lead qo‘shish</button>
+          <button className="btn hide-mobile" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Lead qo‘shish</button>
         </div>
       </header>
 
-      <div className="filters">
-        <label className="search"><Icon name="search" size={16} /><input placeholder="Ism, telefon yoki ID" value={f.q} onChange={e => set('q', e.target.value)} /></label>
+      <div className={'filters' + (showF ? ' open' : '')}>
+        <div className="filters-top">
+          <label className="search"><Icon name="search" size={16} /><input type="search" placeholder="Ism, telefon yoki ID" value={f.q} onChange={e => set('q', e.target.value)} /></label>
+          <button className={'btn ghost filter-btn' + (nF ? ' on' : '')} onClick={() => setShowF(v => !v)} aria-expanded={showF}>
+            <Icon name="filter" size={16} />Filtr{nF > 0 && <span className="badge">{nF}</span>}
+          </button>
+        </div>
         <select className="input sm" value={f.site} onChange={e => set('site', e.target.value)} aria-label="Sayt">
           <option value="">Barcha saytlar</option>
           {Object.values(sites).map(s => <option key={s.key} value={s.key}>{s.key.toUpperCase()}{s.name !== s.key.toUpperCase() ? ` — ${s.name}` : ''}</option>)}
@@ -74,6 +82,7 @@ export default function Leads() {
           <option value="none">Taqsimlanmagan</option>
           {operators.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
+        {nF > 0 && <button className="link sm clear-f" onClick={() => setF(x => ({ ...x, site: '', status: '', operator: '', page: 1 }))}>Tozalash</button>}
       </div>
 
       {sel.size > 0 && (
@@ -85,11 +94,43 @@ export default function Leads() {
             <option value="none">— Biriktirishni olib tashlash —</option>
           </select>
           <button className="btn sm" disabled={!target} onClick={assign}>Biriktirish</button>
+          {mobile && <button className="btn sm" onClick={distribute}>Teng bo‘lish</button>}
           <button className="link sm" onClick={() => setSel(new Set())}>Bekor</button>
         </div>
       )}
 
-      {!data ? <Spinner /> : !data.items.length ? <Empty>Lead topilmadi</Empty> : (
+      {!data ? <Spinner /> : !data.items.length ? <Empty>Lead topilmadi</Empty> : mobile ? (
+        <>
+          <label className="sel-all">
+            <input type="checkbox" checked={!!allOn} onChange={() => setSel(allOn ? new Set() : new Set(data.items.map(l => l.id)))} />
+            Shu sahifadagilarni tanlash
+          </label>
+          <ul className="lead-list">
+            {data.items.map(l => (
+              <li key={l.id} className={'lrow' + (sel.has(l.id) ? ' sel' : '')} style={{ '--c': STATUS[l.status]?.color }}>
+                <label className="lrow-chk" aria-label={`${displayName(l)} tanlash`}>
+                  <input type="checkbox" checked={sel.has(l.id)} onChange={() => toggle(l.id)} />
+                </label>
+                <button className="lrow-main" onClick={() => open(l.id)}>
+                  <span className="lrow-top">
+                    <b className={l.name ? '' : 'noname'}>{displayName(l)}</b>
+                    <span className="muted sm nowrap">{fmtTime(l.created_at)}</span>
+                  </span>
+                  <span className="lrow-phone">{fmtPhone(l.phone)}</span>
+                  {leadFields(l, sites[l.site]).slice(0, 2).map(x => <span key={x.key} className="ans"><i>{x.label}:</i> {x.value}</span>)}
+                  <span className="lrow-foot">
+                    <StatusPill status={l.status} small />
+                    {l.site && <span className="src site">{l.site.toUpperCase()}</span>}
+                    {l.operator_name ? <span className="lc-op">{l.operator_name}</span> : <span className="tag-warn">Taqsimlanmagan</span>}
+                  </span>
+                  {l.status === 'qayta_aloqa' && l.callback_at && <span className="muted sm">⏰ {fmtTime(l.callback_at)}</span>}
+                </button>
+                <a className="lrow-call" href={`tel:${l.phone}`} aria-label={`${fmtPhone(l.phone)} raqamiga qo‘ng‘iroq`}><Icon name="phone" size={18} /></a>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
         <div className="table-wrap card-box flush">
           <table className="tbl leads-tbl">
             <thead><tr>
@@ -122,6 +163,7 @@ export default function Leads() {
           <button className="btn ghost sm" disabled={f.page >= pages} onClick={() => set('page', f.page + 1)}>Keyingi ›</button>
         </div>
       )}
+      {mobile && !sel.size && <button className="fab" onClick={() => setAdding(true)} aria-label="Lead qo‘shish"><Icon name="plus" size={24} /></button>}
       {adding && <AddLead onClose={() => setAdding(false)} />}
     </div>
   );

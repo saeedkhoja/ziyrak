@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { NavLink, Navigate, Outlet, Route, Routes, useSearchParams } from 'react-router-dom';
+import { NavLink, Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { api, getToken, setToken, STATUS, fmtTime, fmtPhone, toLocalInput, addDays, displayName } from './lib.js';
 import { enablePush, pushSupported, registerSW } from './push.js';
-import { Icon, Modal } from './ui.jsx';
+import { Icon, Modal, useMobile } from './ui.jsx';
 import Login from './pages/Login.jsx';
 import Board from './pages/Board.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -184,15 +184,28 @@ function Layout() {
     ? [['/', 'chart', 'Dashboard'], ['/board', 'board', 'Kanban'], ['/leads', 'list', 'Leadlar'], ['/operators', 'users', 'Operatorlar'], ['/sites', 'globe', 'Saytlar'], ['/activity', 'activity', 'Jurnal']]
     : [['/', 'board', 'Bugun'], ['/callbacks', 'clock', 'Qayta aloqa']];
   nav.push(['/settings', 'gear', 'Sozlamalar']);
+  const mobile = useMobile();
+  const [menu, setMenu] = useState(false);
+  const loc = useLocation();
+  useEffect(() => setMenu(false), [loc.pathname]);
+  // Telefonda pastki panelga 4 tadan ortiq bo'lim sig'maydi — qolganlari "Menyu" ichida
+  const primary = mobile && nav.length > 5 ? nav.slice(0, 4) : nav;
+  const rest = nav.filter(n => !primary.includes(n));
+  const restActive = rest.some(([to]) => (to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(to)));
 
   return (
     <div className="shell">
       <aside className="side">
         <div className="brand"><img src="/logo.webp" alt="" /><div><b>Ziyrak CRM</b><span>{admin ? 'Super admin' : 'Operator'}</span></div></div>
         <nav>
-          {nav.map(([to, icon, label]) => (
+          {primary.map(([to, icon, label]) => (
             <NavLink key={to} to={to} end={to === '/'} className="nav-a"><Icon name={icon} /><span>{label}</span></NavLink>
           ))}
+          {rest.length > 0 && (
+            <button className={'nav-a' + (restActive || menu ? ' active' : '')} onClick={() => setMenu(true)} aria-haspopup="dialog">
+              <Icon name="menu" /><span>Menyu</span>
+            </button>
+          )}
         </nav>
         <div className="me">
           <div className="avatar">{user.name.slice(0, 1).toUpperCase()}</div>
@@ -204,6 +217,20 @@ function Layout() {
         <PushBanner />
         <Outlet />
       </main>
+      {menu && (
+        <Modal title="Menyu" onClose={() => setMenu(false)}>
+          <div className="msheet-me">
+            <div className="avatar lg">{user.name.slice(0, 1).toUpperCase()}</div>
+            <div className="me-t"><b>{user.name}</b><span>@{user.login} · {admin ? 'Super admin' : 'Operator'}</span></div>
+          </div>
+          <nav className="msheet">
+            {rest.map(([to, icon, label]) => (
+              <NavLink key={to} to={to} end={to === '/'} className="msheet-a"><Icon name={icon} /><span>{label}</span><Icon name="right" size={16} /></NavLink>
+            ))}
+            <button className="msheet-a danger-t" onClick={logout}><Icon name="logout" /><span>Chiqish</span></button>
+          </nav>
+        </Modal>
+      )}
       {!admin && <ReminderWatcher />}
       {leadId && <LeadDrawer id={+leadId} onClose={() => { sp.delete('lead'); setSp(sp, { replace: true }); }} />}
     </div>
