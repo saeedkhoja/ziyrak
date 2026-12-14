@@ -25,6 +25,9 @@ window.ZIYRAK = {
   // Ariza yuborilgandan keyin mijoz obuna bo'ladigan Telegram KANAL havolasi
   telegramKanal: 'https://t.me/ziyrak_soat',
 
+  // Instagram sahifa havolasi (saytdagi Instagram tugmalari)
+  instagram: 'https://www.instagram.com/ziyrak_soat/',
+
   // Ziyrak CRM manzili — arizalar CRM ga lead bo'lib tushadi (crm/README.md ga qarang).
   // CRM domeni + /api/public/leads, masalan: 'https://crm.ziyrak.uz/api/public/leads'
   crmManzili: 'https://ziyrak.calora.uz/api/public/leads',
