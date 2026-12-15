@@ -583,6 +583,7 @@ footer a{color:#fff;font-weight:800}
 <script>
 const C = Object.assign({
   narx: 650000, eskiNarx: 0, telegramUsername: 'https://t.me/ziyraksoat', arizaFormasi: false,
+  buyurtmaMatni: 'Assalomu aleykum, yaxshimisiz?\nBuyurtma uchun:\n\nIsmim - \nRaqamim - ',
   telegramKanal: 'https://t.me/ziyrak_soat', instagram: 'https://www.instagram.com/ziyrak_soat/',
   crmManzili: '', arizaManzili: '', fbPixel: '',
   suratlar: ['assets/mahsulot-1.webp', 'assets/mahsulot-2.webp', 'assets/mahsulot-3.webp'], suratAlmashish: 3000
@@ -599,6 +600,11 @@ $$('[data-chegirma]').forEach(e => { e.hidden = !hasOld; if (hasOld) e.textConte
 $$('[data-kanal]').forEach(a => a.href = C.telegramKanal);
 $$('[data-tg]').forEach(a => a.href = C.telegramUsername);
 $$('[data-ig]').forEach(a => a.href = C.instagram);
+/* "Buyurtma berish" tugmalari Telegram'ni tayyor matn bilan ochadi (t.me/username?text=...) */
+const tgBuyurtma = C.buyurtmaMatni
+  ? C.telegramUsername + (C.telegramUsername.includes('?') ? '&' : '?') + 'text=' + encodeURIComponent(C.buyurtmaMatni)
+  : C.telegramUsername;
+$$('[data-lead]').forEach(a => a.href = tgBuyurtma);
 
 /* Ariza formasi faqat arizalar boradigan joy (CRM yoki Google Sheets) bo'lsa yoqiladi —
    aks holda leadlar yo'qolmasin deb tugmalar Telegram username'ga olib boradi */
