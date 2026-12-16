@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, STATUSES, STATUS, dayRange, addDays, startOfDay, fmtDate, dayLabel, fmtTime, fmtPhone, ago, leadFields, displayName } from '../lib.js';
+import { api, STATUSES, STATUS, dayRange, addDays, startOfDay, fmtDate, dayLabel, fmtTime, fmtPhone, ago, leadFields, displayName, fmtSum } from '../lib.js';
 import { Icon, Empty, Spinner, useMobile } from '../ui.jsx';
 
 export default function Board() {
@@ -29,7 +29,9 @@ export default function Board() {
   const cols = useMemo(() => {
     const term = q.trim().toLowerCase(), digits = term.replace(/\D/g, '');
     const list = (data?.items || []).filter(l => !term || displayName(l).toLowerCase().includes(term) || (digits && l.phone.includes(digits)) || Object.values(l.fields || {}).some(v => String(v).toLowerCase().includes(term)));
-    return Object.fromEntries(STATUSES.map(s => [s.key, list.filter(l => l.status === s.key)]));
+    // har ustunda oxirgi o'tgan lead eng tepada (holatga o'tgan vaqti bo'yicha, yangidan eskiga)
+    const byMoved = (a, b) => (b.status_at || '').localeCompare(a.status_at || '') || b.id - a.id;
+    return Object.fromEntries(STATUSES.map(s => [s.key, list.filter(l => l.status === s.key).sort(byMoved)]));
   }, [data, q]);
 
   const isToday = +day === +startOfDay(new Date());
@@ -183,6 +185,8 @@ function LeadCard({ lead, admin, desktop, onOpen, onMove }) {
           <div className={'lc-cb' + (overdue ? ' late' : '')}><Icon name="clock" size={14} />{fmtTime(lead.callback_at)}{overdue && ' · vaqti o‘tdi'}</div>
         )}
         {lead.callback_note && lead.status === 'qayta_aloqa' && <p className="lc-note">{lead.callback_note}</p>}
+        {lead.status === 'sotildi' && lead.sale_amount > 0 && <p className="lc-sum">{fmtSum(lead.sale_amount)}</p>}
+        {lead.status === 'sotildi' && lead.order_address && <p className="lc-addr"><Icon name="pin" size={13} />{lead.order_address}</p>}
         <div className="lc-foot">
           <span>{lead.status === 'yangi' ? ago(lead.created_at) : ago(lead.status_at)}</span>
           {admin && <span className="lc-op">{lead.operator_name || 'Taqsimlanmagan'}</span>}

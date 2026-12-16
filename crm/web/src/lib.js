@@ -66,6 +66,19 @@ export const fmtPhone = p => {
 };
 export const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
+/* ---------- pul (so'm) ---------- */
+export const fmtNum = n => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+export const fmtSum = n => fmtNum(n) + ' so‘m';
+// katta summalar qisqa: 12,5 mln
+export function fmtSumShort(n) {
+  n = +n || 0;
+  if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e10 ? 0 : 1).replace('.', ',').replace(/,0$/, '') + ' mlrd';
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e8 ? 0 : 1).replace('.', ',').replace(/,0$/, '') + ' mln';
+  return fmtNum(n);
+}
+// kiritilgan matndan son: "1 250 000" → 1250000
+export const parseSum = v => { const n = Number(String(v || '').replace(/\D/g, '')); return n > 0 ? n : 0; };
+
 /* ---------- dinamik forma maydonlari ----------
    Lead maydonlarini sayt sozlamasidagi tartib va nomlar bilan qaytaradi.
    Sozlamada yo'q maydonlar ham oxirida ko'rsatiladi (hech narsa yo'qolmaydi). */

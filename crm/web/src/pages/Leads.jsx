@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, getToken, STATUSES, STATUS, fmtTime, fmtPhone, leadFields, displayName } from '../lib.js';
+import { api, getToken, STATUSES, STATUS, fmtTime, fmtPhone, leadFields, displayName, fmtSum } from '../lib.js';
 import { Icon, Modal, StatusPill, Spinner, Empty, useMobile } from '../ui.jsx';
 
 export default function Leads() {
@@ -124,6 +124,8 @@ export default function Leads() {
                     {l.operator_name ? <span className="lc-op">{l.operator_name}</span> : <span className="tag-warn">Taqsimlanmagan</span>}
                   </span>
                   {l.status === 'qayta_aloqa' && l.callback_at && <span className="muted sm">⏰ {fmtTime(l.callback_at)}</span>}
+                  {l.status === 'sotildi' && l.sale_amount > 0 && <span className="lc-sum">{fmtSum(l.sale_amount)}</span>}
+                  {l.status === 'sotildi' && l.order_address && <span className="lc-addr"><Icon name="pin" size={13} />{l.order_address}</span>}
                 </button>
                 <a className="lrow-call" href={`tel:${l.phone}`} aria-label={`${fmtPhone(l.phone)} raqamiga qo‘ng‘iroq`}><Icon name="phone" size={18} /></a>
               </li>
@@ -146,7 +148,9 @@ export default function Leads() {
                     {l.site && <span className="src site">{l.site.toUpperCase()}</span>}
                     {leadFields(l, sites[l.site]).slice(0, 3).map(x => <span key={x.key} className="ans"><i>{x.label}:</i> {x.value}</span>)}
                   </td>
-                  <td><StatusPill status={l.status} />{l.status === 'qayta_aloqa' && l.callback_at && <div className="muted sm">⏰ {fmtTime(l.callback_at)}</div>}</td>
+                  <td><StatusPill status={l.status} />{l.status === 'qayta_aloqa' && l.callback_at && <div className="muted sm">⏰ {fmtTime(l.callback_at)}</div>}
+                    {l.status === 'sotildi' && l.sale_amount > 0 && <div className="lc-sum">{fmtSum(l.sale_amount)}</div>}
+                    {l.status === 'sotildi' && l.order_address && <div className="lc-addr">{l.order_address}</div>}</td>
                   <td>{l.operator_name || <span className="tag-warn">Taqsimlanmagan</span>}</td>
                   <td>{l.source}</td>
                   <td className="nowrap">{fmtTime(l.created_at)}</td>

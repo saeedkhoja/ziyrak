@@ -46,6 +46,9 @@ const cleanFields = f => Object.fromEntries(Object.entries(f && typeof f === 'ob
 const LEAD_SELECT = `SELECT l.*, u.name AS operator_name FROM leads l LEFT JOIN users u ON u.id = l.assigned_to`;
 const rowToLead = r => r && ({ ...r, meta: JSON.parse(r.meta || '{}'), fields: JSON.parse(r.fields || '{}'), callback_notified: !!r.callback_notified });
 const NO_NAME = 'Ismsiz';
+// sotuv summasi (so'm): "1 250 000" → 1250000
+const parseAmount = v => { const n = Math.round(Number(String(v ?? '').replace(/[\s,'’_]/g, ''))); return Number.isFinite(n) && n > 0 && n < 1e12 ? n : null; };
+const fmtSum = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' so‘m';
 
 function loadLead(id, user) {
   const lead = db.prepare(`${LEAD_SELECT} WHERE l.id = ?`).get(id);
@@ -186,7 +189,7 @@ app.get('/api/board', (req, res) => {
       l.status IN ('yangi','boglanildi')
       OR (l.status = 'qayta_aloqa' AND (l.callback_at IS NULL OR l.callback_at < ?))
       OR (l.status IN ('sotildi','sotib_bolmaydi') AND l.status_at >= ? AND l.status_at < ?)
-    ) ORDER BY COALESCE(l.callback_at, l.status_at) ASC`).all(...args, to, from, to).map(rowToLead);
+    ) ORDER BY l.status_at DESC, l.id DESC`).all(...args, to, from, to).map(rowToLead);
   const later = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE ${scope} l.status = 'qayta_aloqa' AND l.callback_at >= ?`).get(...args, to).n;
   res.json({ items, later });
 });
@@ -253,12 +256,21 @@ app.post('/api/leads/:id/status', (req, res) => {
     if (!callbackAt) bad('Qayta aloqa vaqtini belgilang');
     if (!comment) bad('Qayta aloqa uchun izoh yozing');
   }
-  if (status === lead.status && status !== 'qayta_aloqa') return res.json(lead);
+  // Sotildi: buyurtmani tasdiqlash — qayerga yuborilishi majburiy
+  let address = lead.order_address, amount = lead.sale_amount;
+  if (status === 'sotildi') {
+    address = String(req.body.order_address || '').trim().slice(0, 500);
+    if (!address) bad('Buyurtma manzilini yozing');
+    amount = parseAmount(req.body.sale_amount);
+    if (!amount) bad('Necha so‘mga sotilganini yozing');
+  }
+  if (status === lead.status && status !== 'qayta_aloqa' && address === lead.order_address && amount === lead.sale_amount) return res.json(lead);
   const stamp = now();
   tx(() => {
-    db.prepare(`UPDATE leads SET status = ?, status_at = ?, updated_at = ?, callback_at = ?, callback_note = ?, callback_notified = 0 WHERE id = ?`)
-      .run(status, status === lead.status ? lead.status_at : stamp, stamp, callbackAt, status === 'qayta_aloqa' ? comment : null, lead.id);
-    addEvent(lead.id, req.user.id, 'status', { from: lead.status, to: status, text: comment || null, callbackAt });
+    db.prepare(`UPDATE leads SET status = ?, status_at = ?, updated_at = ?, callback_at = ?, callback_note = ?, callback_notified = 0, order_address = ?, sale_amount = ? WHERE id = ?`)
+      .run(status, status === lead.status ? lead.status_at : stamp, stamp, callbackAt, status === 'qayta_aloqa' ? comment : null, address, amount, lead.id);
+    const text = status === 'sotildi' ? `Summa: ${fmtSum(amount)}\nBuyurtma manzili: ${address}${comment ? '\n' + comment : ''}` : comment || null;
+    addEvent(lead.id, req.user.id, 'status', { from: lead.status, to: status, text, callbackAt });
   });
   res.json(loadLead(lead.id, req.user));
 });
@@ -322,7 +334,8 @@ app.get('/api/users', requireAdmin, (req, res) => {
   const users = db.prepare(`SELECT u.id, u.login, u.name, u.role, u.active, u.created_at,
       (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ('yangi','boglanildi','qayta_aloqa')) AS open_leads,
       (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id) AS total_leads,
-      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status = 'sotildi') AS sold
+      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status = 'sotildi') AS sold,
+      (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND l.status = 'sotildi') AS revenue
     FROM users u ORDER BY u.role, u.name`).all();
   res.json(users.map(u => ({ ...u, active: !!u.active })));
 });
@@ -369,28 +382,40 @@ app.get('/api/stats', (req, res) => {
   const byStatus = Object.fromEntries(STATUSES.map(s => [s, 0]));
   for (const r of db.prepare(`SELECT status, COUNT(*) AS n FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY status`).all(from, to)) byStatus[r.status] = r.n;
   const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
+  // Tushum — sotilgan sana (status_at) bo'yicha: bugun sotilgani bugungi pulga kiradi
+  const SALE = `l.status = 'sotildi' AND l.status_at >= ? AND l.status_at < ?`;
+  const sales = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue, SUM(sale_amount IS NULL) AS no_amount
+    FROM leads l WHERE ${SALE} ${scope}`).get(from, to);
   const unassigned = mine ? 0 : db.prepare("SELECT COUNT(*) AS n FROM leads WHERE assigned_to IS NULL AND status IN ('yangi','boglanildi','qayta_aloqa')").get().n;
   const overdue = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE status = 'qayta_aloqa' AND callback_at < ? ${scope}`).get(now()).n;
 
   const operators = mine ? [] : db.prepare(`SELECT u.id, u.name, u.active,
       SUM(l.id IS NOT NULL) AS total,
       SUM(l.status = 'yangi') AS yangi, SUM(l.status = 'boglanildi') AS boglanildi, SUM(l.status = 'qayta_aloqa') AS qayta_aloqa,
-      SUM(l.status = 'sotildi') AS sotildi, SUM(l.status = 'sotib_bolmaydi') AS sotib_bolmaydi
+      SUM(l.status = 'sotildi') AS sotildi, SUM(l.status = 'sotib_bolmaydi') AS sotib_bolmaydi,
+      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND ${SALE}) AS sales,
+      (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND ${SALE}) AS revenue
     FROM users u LEFT JOIN leads l ON l.assigned_to = u.id AND l.created_at >= ? AND l.created_at < ?
-    WHERE u.role = 'operator' GROUP BY u.id ORDER BY sotildi DESC, total DESC`).all(from, to);
+    WHERE u.role = 'operator' GROUP BY u.id ORDER BY revenue DESC, sotildi DESC, total DESC`).all(from, to, from, to, from, to);
 
-  const sources = db.prepare(`SELECT COALESCE(source,'—') AS source, COUNT(*) AS total, SUM(status='sotildi') AS sold
+  const sources = db.prepare(`SELECT COALESCE(source,'—') AS source, COUNT(*) AS total, SUM(status='sotildi') AS sold, COALESCE(SUM(CASE WHEN status='sotildi' THEN sale_amount END), 0) AS revenue
     FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY source ORDER BY total DESC LIMIT 12`).all(from, to);
 
   // landing versiyalari bo'yicha (qaysi dizayn yaxshiroq sotadi)
-  const sites = db.prepare(`SELECT COALESCE(l.site,'—') AS site, s.name, COUNT(*) AS total, SUM(l.status='sotildi') AS sold, SUM(l.status='sotib_bolmaydi') AS lost
+  const sites = db.prepare(`SELECT COALESCE(l.site,'—') AS site, s.name, COUNT(*) AS total, SUM(l.status='sotildi') AS sold, SUM(l.status='sotib_bolmaydi') AS lost, COALESCE(SUM(CASE WHEN l.status='sotildi' THEN l.sale_amount END), 0) AS revenue
     FROM leads l LEFT JOIN sites s ON s.key = l.site WHERE l.created_at >= ? AND l.created_at < ? ${scope} GROUP BY l.site ORDER BY total DESC`).all(from, to);
 
   // kunlar kesimida (Toshkent vaqti, UTC+5)
   const daily = db.prepare(`SELECT date(created_at, '+5 hours') AS day, COUNT(*) AS total, SUM(status='sotildi') AS sold
     FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY day ORDER BY day`).all(from, to);
+  const dailySales = db.prepare(`SELECT date(status_at, '+5 hours') AS day, COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue
+    FROM leads l WHERE ${SALE} ${scope} GROUP BY day ORDER BY day`).all(from, to);
 
-  res.json({ total, byStatus, unassigned, overdue, operators, sources, sites, daily });
+  // oxirgi sotuvlar ro'yxati
+  const recentSales = db.prepare(`SELECT l.id, l.name, l.phone, l.sale_amount, l.status_at, l.site, u.name AS operator_name
+    FROM leads l LEFT JOIN users u ON u.id = l.assigned_to WHERE ${SALE} ${scope} ORDER BY l.status_at DESC LIMIT 15`).all(from, to);
+
+  res.json({ total, byStatus, unassigned, overdue, operators, sources, sites, daily, sales, dailySales, recentSales });
 });
 
 /* ---------- Faoliyat jurnali (admin hamma jarayonni ko'radi) ---------- */
@@ -433,9 +458,9 @@ app.get('/api/export/leads', requireAdmin, (req, res) => {
   const labelOf = {};
   for (const s of listSites()) for (const f of s.fields) labelOf[f.key] ??= f.label;
   const fieldKeys = [...new Set(rows.flatMap(r => Object.keys(r.fields)))];
-  const head = ['ID', 'Sayt', 'Forma', 'Ism', 'Telefon', ...fieldKeys.map(k => labelOf[k] || k), 'Holat', 'Operator', 'Manba', 'Kampaniya', 'Kelgan vaqti', 'Qayta aloqa'];
+  const head = ['ID', 'Sayt', 'Forma', 'Ism', 'Telefon', ...fieldKeys.map(k => labelOf[k] || k), 'Holat', 'Summa (so‘m)', 'Buyurtma manzili', 'Operator', 'Manba', 'Kampaniya', 'Kelgan vaqti', 'Qayta aloqa'];
   const esc = v => { const s = String(v ?? ''); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const lines = [head, ...rows.map(r => [r.id, r.site, r.form, r.name, r.phone, ...fieldKeys.map(k => r.fields[k]), STATUS_LABEL[r.status], r.operator_name, r.source, r.meta.utm_campaign, r.created_at, r.callback_at])];
+  const lines = [head, ...rows.map(r => [r.id, r.site, r.form, r.name, r.phone, ...fieldKeys.map(k => r.fields[k]), STATUS_LABEL[r.status], r.status === 'sotildi' ? r.sale_amount : '', r.order_address, r.operator_name, r.source, r.meta.utm_campaign, r.created_at, r.callback_at])];
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', `attachment; filename="leadlar-${new Date().toISOString().slice(0, 10)}.csv"`);
   res.send('\uFEFF' + lines.map(l => l.map(esc).join(';')).join('\n'));

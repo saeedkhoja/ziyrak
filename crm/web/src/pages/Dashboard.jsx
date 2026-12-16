@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, STATUSES, startOfDay, addDays, pct } from '../lib.js';
+import { api, STATUSES, startOfDay, addDays, pct, fmtSum, fmtSumShort, fmtNum, ago, displayName } from '../lib.js';
 import { Spinner } from '../ui.jsx';
 
 const RANGES = [['today', 'Bugun'], ['7', '7 kun'], ['30', '30 kun'], ['all', 'Hammasi']];
@@ -13,7 +13,10 @@ function rangeOf(r) {
 }
 
 export default function Dashboard() {
-  const { version, toast, bump } = useApp();
+  const { user, version, toast, bump } = useApp();
+  const admin = user.role === 'admin';
+  const [sp, setSp] = useSearchParams();
+  const open = id => { const x = new URLSearchParams(sp); x.set('lead', id); setSp(x); };
   const [range, setRange] = useState('7');
   const [s, setS] = useState(null);
 
@@ -30,29 +33,84 @@ export default function Dashboard() {
   return (
     <div className="page">
       <header className="page-head">
-        <h1>Dashboard</h1>
+        <h1>{admin ? 'Dashboard' : 'Natijalarim'}</h1>
         <div className="seg sm">
           {RANGES.map(([k, l]) => <button key={k} className={range === k ? 'on' : ''} onClick={() => setRange(k)}>{l}</button>)}
         </div>
       </header>
       {!s ? <Spinner /> : <>
         <div className="tiles">
-          <div className="tile"><span>Jami leadlar</span><b>{s.total}</b></div>
-          <div className="tile"><span>Sotildi</span><b>{s.byStatus.sotildi}</b><em>konversiya {pct(s.byStatus.sotildi, s.total)}%</em></div>
-          <div className={'tile' + (s.unassigned ? ' warn' : '')}>
-            <span>Taqsimlanmagan</span><b>{s.unassigned}</b>
-            {s.unassigned > 0 && <button className="btn sm" onClick={distribute}>Operatorlarga teng bo‘lish</button>}
+          <div className="tile money" title={fmtSum(s.sales.revenue)}>
+            <span>Tushum</span><b>{fmtSumShort(s.sales.revenue)}<small>so‘m</small></b>
+            <em>{s.sales.count} ta sotuv{s.sales.no_amount > 0 ? ` · ${s.sales.no_amount} tasida summa yo‘q` : ''}</em>
           </div>
-          <div className={'tile' + (s.overdue ? ' bad' : '')}><span>Muddati o‘tgan qayta aloqa</span><b>{s.overdue}</b></div>
+          <div className="tile" title={fmtSum(s.sales.count ? s.sales.revenue / s.sales.count : 0)}>
+            <span>O‘rtacha chek</span><b>{fmtSumShort(s.sales.count ? s.sales.revenue / s.sales.count : 0)}<small>so‘m</small></b>
+            <em>bir sotuvga</em>
+          </div>
+          <div className="tile"><span>Jami leadlar</span><b>{s.total}</b><em>sotildi {s.byStatus.sotildi} · konversiya {pct(s.byStatus.sotildi, s.total)}%</em></div>
+          {admin ? (
+            <div className={'tile' + (s.unassigned ? ' warn' : '')}>
+              <span>Taqsimlanmagan</span><b>{s.unassigned}</b>
+              {s.unassigned > 0 && <button className="btn sm" onClick={distribute}>Operatorlarga teng bo‘lish</button>}
+            </div>
+          ) : (
+            <div className={'tile' + (s.overdue ? ' bad' : '')}><span>Muddati o‘tgan qayta aloqa</span><b>{s.overdue}</b></div>
+          )}
         </div>
+        <p className="muted sm" style={{ margin: '-8px 0 14px' }}>Tushum sotilgan kun bo‘yicha hisoblanadi, leadlar soni — kelgan kun bo‘yicha.</p>
+
+        {s.dailySales.length > 0 && (
+          <div className="grid2">
+            <section className="card-box">
+              <h3>Kunlar bo‘yicha tushum</h3>
+              <DailyBars daily={s.dailySales} value="revenue" money />
+            </section>
+            <section className="card-box">
+              <h3>Oxirgi sotuvlar</h3>
+              <ul className="sale-list">
+                {s.recentSales.map(x => (
+                  <li key={x.id}>
+                    <button className="sl-main" onClick={() => open(x.id)}>
+                      <b>{displayName(x)}</b>
+                      <span>{ago(x.status_at)}{admin && x.operator_name ? ' · ' + x.operator_name : ''}{x.site ? ' · ' + String(x.site).toUpperCase() : ''}</span>
+                    </button>
+                    <span className="sl-sum">{x.sale_amount ? fmtSum(x.sale_amount) : '—'}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )}
 
         <section className="card-box">
           <h3>Holatlar bo‘yicha</h3>
           <StatusBar byStatus={s.byStatus} total={s.total} />
         </section>
 
-        <div className="grid2">
+        {admin && s.operators.length > 0 && (
           <section className="card-box">
+            <h3>Operatorlar bo‘yicha tushum</h3>
+            <div className="table-wrap">
+              <table className="tbl">
+                <thead><tr><th>Operator</th><th className="num">Sotuvlar</th><th className="num">Tushum</th><th className="num">O‘rtacha chek</th><th className="num">Ulush</th></tr></thead>
+                <tbody>
+                  {s.operators.map(o => (
+                    <tr key={o.id} className={o.active ? '' : 'dim'}>
+                      <td>{o.name}</td><td className="num">{o.sales || 0}</td>
+                      <td className="num"><b>{fmtNum(o.revenue)}</b></td>
+                      <td className="num">{o.sales ? fmtNum(o.revenue / o.sales) : '—'}</td>
+                      <td className="num">{pct(o.revenue, s.sales.revenue)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        <div className={admin ? 'grid2' : ''}>
+          {admin && <section className="card-box">
             <h3>Operatorlar</h3>
             <div className="table-wrap">
               <table className="tbl">
@@ -69,14 +127,14 @@ export default function Dashboard() {
                 </tbody>
               </table>
             </div>
-          </section>
+          </section>}
           <section className="card-box">
             <h3>Manbalar</h3>
             <table className="tbl">
-              <thead><tr><th>Manba</th><th className="num">Lead</th><th className="num">Sotildi</th><th className="num">Konv.</th></tr></thead>
+              <thead><tr><th>Manba</th><th className="num">Lead</th><th className="num">Sotildi</th><th className="num">Konv.</th><th className="num">Tushum</th></tr></thead>
               <tbody>
-                {s.sources.map(x => <tr key={x.source}><td>{x.source}</td><td className="num">{x.total}</td><td className="num">{x.sold}</td><td className="num">{pct(x.sold, x.total)}%</td></tr>)}
-                {!s.sources.length && <tr><td colSpan={4} className="muted">Ma’lumot yo‘q</td></tr>}
+                {s.sources.map(x => <tr key={x.source}><td>{x.source}</td><td className="num">{x.total}</td><td className="num">{x.sold}</td><td className="num">{pct(x.sold, x.total)}%</td><td className="num">{fmtSumShort(x.revenue)}</td></tr>)}
+                {!s.sources.length && <tr><td colSpan={5} className="muted">Ma’lumot yo‘q</td></tr>}
               </tbody>
             </table>
           </section>
@@ -88,12 +146,12 @@ export default function Dashboard() {
             <p className="muted sm" style={{ marginBottom: 10 }}>Qaysi dizayn ko‘proq lead va sotuv olib kelayotganini solishtiring.</p>
             <div className="table-wrap">
               <table className="tbl">
-                <thead><tr><th>Sayt</th><th className="num">Lead</th><th className="num">Sotildi</th><th className="num">Sotib bo‘lmaydi</th><th className="num">Konversiya</th></tr></thead>
+                <thead><tr><th>Sayt</th><th className="num">Lead</th><th className="num">Sotildi</th><th className="num">Sotib bo‘lmaydi</th><th className="num">Konversiya</th><th className="num">Tushum</th></tr></thead>
                 <tbody>
                   {s.sites.map(x => (
                     <tr key={x.site}>
-                      <td><Link to={`/leads?site=${x.site}`}><span className="src site">{String(x.site).toUpperCase()}</span></Link> {x.name && x.name !== String(x.site).toUpperCase() ? x.name : ''}</td>
-                      <td className="num">{x.total}</td><td className="num">{x.sold}</td><td className="num">{x.lost}</td><td className="num"><b>{pct(x.sold, x.total)}%</b></td>
+                      <td>{admin ? <Link to={`/leads?site=${x.site}`}><span className="src site">{String(x.site).toUpperCase()}</span></Link> : <span className="src site">{String(x.site).toUpperCase()}</span>} {x.name && x.name !== String(x.site).toUpperCase() ? x.name : ''}</td>
+                      <td className="num">{x.total}</td><td className="num">{x.sold}</td><td className="num">{x.lost}</td><td className="num"><b>{pct(x.sold, x.total)}%</b></td><td className="num">{fmtSumShort(x.revenue)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -136,28 +194,28 @@ function StatusBar({ byStatus, total }) {
 }
 
 /* Kunlik leadlar — bitta qator, bitta rang, hover'da qiymat */
-function DailyBars({ daily }) {
+function DailyBars({ daily, value = 'total', money = false }) {
   const [tip, setTip] = useState(null);
-  const max = useMemo(() => Math.max(1, ...daily.map(d => d.total)), [daily]);
-  const W = 640, H = 160, pad = 24, bw = (W - pad) / daily.length;
+  const max = useMemo(() => Math.max(1, ...daily.map(d => d[value])), [daily, value]);
+  const W = 640, H = 160, pad = money ? 54 : 24, bw = Math.min(64, (W - pad) / daily.length);
   return (
     <div className="chart">
-      <svg viewBox={`0 0 ${W} ${H + 22}`} role="img" aria-label="Kunlik leadlar">
+      <svg viewBox={`0 0 ${W} ${H + 22}`} role="img" aria-label={money ? 'Kunlik tushum' : 'Kunlik leadlar'}>
         {[0.5, 1].map(f => <line key={f} x1={pad} x2={W} y1={H - (H - 10) * f} y2={H - (H - 10) * f} className="grid" />)}
-        <text x={0} y={14} className="axis">{max}</text>
+        <text x={0} y={14} className="axis">{money ? fmtSumShort(max) : max}</text>
         <line x1={pad} x2={W} y1={H} y2={H} className="base" />
         {daily.map((d, i) => {
-          const h = ((H - 10) * d.total) / max, x = pad + i * bw + 1;
+          const h = ((H - 10) * d[value]) / max, x = pad + i * bw + 1;
           return (
             <g key={d.day} onMouseEnter={() => setTip({ d, x: x + bw / 2 })} onMouseLeave={() => setTip(null)}>
               <rect x={x - 1} y={0} width={bw} height={H} fill="transparent" />
-              <path d={`M${x} ${H}V${H - h + 4}q0 -4 4 -4h${Math.max(0, bw - 10)}q4 0 4 4V${H}z`} className="bar" opacity={tip && tip.d !== d ? 0.45 : 1} />
+              <path d={`M${x} ${H}V${H - h + 4}q0 -4 4 -4h${Math.max(0, bw - 10)}q4 0 4 4V${H}z`} className={'bar' + (money ? ' money' : '')} opacity={tip && tip.d !== d ? 0.45 : 1} />
               {(i === 0 || i === daily.length - 1 || daily.length <= 10) && <text x={x + bw / 2 - 1} y={H + 16} className="axis" textAnchor="middle">{d.day.slice(8)}.{d.day.slice(5, 7)}</text>}
             </g>
           );
         })}
       </svg>
-      {tip && <div className="tip" style={{ left: `${(tip.x / W) * 100}%` }}><b>{tip.d.day.slice(8)}.{tip.d.day.slice(5, 7)}</b> {tip.d.total} ta lead · {tip.d.sold} sotildi</div>}
+      {tip && <div className="tip" style={{ left: `${(tip.x / W) * 100}%` }}><b>{tip.d.day.slice(8)}.{tip.d.day.slice(5, 7)}</b> {money ? `${fmtSum(tip.d.revenue)} · ${tip.d.count} ta sotuv` : `${tip.d.total} ta lead · ${tip.d.sold} sotildi`}</div>}
     </div>
   );
 }

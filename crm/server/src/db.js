@@ -90,6 +90,9 @@ CREATE TABLE IF NOT EXISTS settings (
   if (!cols.has('site')) db.exec('ALTER TABLE leads ADD COLUMN site TEXT');
   if (!cols.has('form')) db.exec('ALTER TABLE leads ADD COLUMN form TEXT');
   if (!cols.has('fields')) db.exec("ALTER TABLE leads ADD COLUMN fields TEXT NOT NULL DEFAULT '{}'");
+  if (!cols.has('order_address')) db.exec('ALTER TABLE leads ADD COLUMN order_address TEXT'); // sotilganda: buyurtma qayerga yuboriladi
+  if (!cols.has('sale_amount')) db.exec('ALTER TABLE leads ADD COLUMN sale_amount INTEGER'); // sotildi: necha so'mga sotilgan
+  db.exec('CREATE INDEX IF NOT EXISTS leads_sold ON leads(status, status_at)');
   db.exec('CREATE INDEX IF NOT EXISTS leads_site ON leads(site, created_at)');
 }
 
