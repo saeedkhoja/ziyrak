@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, STATUSES, STATUS, dayRange, addDays, startOfDay, fmtDate, dayLabel, fmtTime, fmtPhone, ago, leadFields, displayName, fmtSum } from '../lib.js';
+import { api, STATUSES, STATUS, dayRange, addDays, startOfDay, fmtDate, dayLabel, fmtTime, fmtPhone, ago, leadFields, displayName, fmtSum, fmtSumShort } from '../lib.js';
 import { Icon, Empty, Spinner, useMobile } from '../ui.jsx';
 
 export default function Board() {
@@ -11,7 +11,10 @@ export default function Board() {
   const [hint, setHint] = useState(() => localStorage.getItem('zr_swipehint') !== '0');
   const [sp, setSp] = useSearchParams();
   const [day, setDay] = useState(() => startOfDay(new Date()));
-  const [op, setOp] = useState('');
+  // admin: qaysi operatorning kanbani (URL'da ?op= — sahifani yangilasa ham, havola bilan ham ochiladi)
+  const op = admin ? sp.get('op') || '' : '';
+  const setOp = v => { const s = new URLSearchParams(sp); if (v) s.set('op', v); else s.delete('op'); setSp(s, { replace: true }); };
+  const opUser = op && op !== 'none' ? operators.find(o => String(o.id) === op) : null;
   const [data, setData] = useState(null);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState('yangi');
@@ -36,6 +39,8 @@ export default function Board() {
 
   const isToday = +day === +startOfDay(new Date());
   const doneToday = cols.sotildi?.length || 0;
+  const revenueToday = (cols.sotildi || []).reduce((a, l) => a + (l.sale_amount || 0), 0);
+  const openCount = (cols.yangi?.length || 0) + (cols.boglanildi?.length || 0) + (cols.qayta_aloqa?.length || 0);
 
   return (
     <div className="board-page">
@@ -48,16 +53,29 @@ export default function Board() {
         </div>
         <div className="board-tools">
           <label className="search"><Icon name="search" size={16} /><input placeholder="Ism yoki telefon" value={q} onChange={e => setQ(e.target.value)} /></label>
-          {admin && (
-            <select className="input sm" value={op} onChange={e => setOp(e.target.value)} aria-label="Operator">
-              <option value="">Barcha operatorlar</option>
-              <option value="none">Taqsimlanmagan</option>
-              {operators.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select>
-          )}
-          {!admin && <div className="today-score" title="Bugun sotilgan"><b>{doneToday}</b> sotildi</div>}
+          <div className="today-score" title={isToday ? 'Bugun sotilgan' : 'Shu kuni sotilgan'}>
+            <b>{doneToday}</b> sotildi{revenueToday > 0 && <> · <b>{fmtSumShort(revenueToday)}</b> so‘m</>}
+          </div>
         </div>
       </header>
+
+      {admin && (
+        <div className="op-switch" role="tablist" aria-label="Kimning kanbani">
+          <button role="tab" aria-selected={!op} className={'op-chip' + (!op ? ' on' : '')} onClick={() => setOp('')}>Hammasi</button>
+          <button role="tab" aria-selected={op === 'none'} className={'op-chip warn' + (op === 'none' ? ' on' : '')} onClick={() => setOp('none')}>Taqsimlanmagan</button>
+          {operators.filter(o => o.active || String(o.id) === op).map(o => (
+            <button key={o.id} role="tab" aria-selected={String(o.id) === op} className={'op-chip' + (String(o.id) === op ? ' on' : '') + (o.active ? '' : ' off')} onClick={() => setOp(String(o.id))}>
+              <i className="avatar xs">{o.name.slice(0, 1).toUpperCase()}</i>{o.name}<span>{o.open_leads}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {admin && opUser && (
+        <div className="op-banner">
+          <span><b>{opUser.name}</b> kanbani · {openCount} ta ochiq lead<em className="hide-mobile"> — kartalarni surib boshqarishingiz, lead ichida boshqa operatorga o‘tkazishingiz mumkin</em></span>
+          <Link className="btn ghost sm" to={`/?op=${opUser.id}`}>Natijalari</Link>
+        </div>
+      )}
 
       {!data ? <Spinner /> : mobile ? (
         <div className="mboard">

@@ -13,14 +13,17 @@ function rangeOf(r) {
 }
 
 export default function Dashboard() {
-  const { user, version, toast, bump } = useApp();
+  const { user, version, toast, bump, operators } = useApp();
   const admin = user.role === 'admin';
   const [sp, setSp] = useSearchParams();
+  const op = admin ? sp.get('op') || '' : ''; // admin: bitta operator natijalari
+  const opUser = op ? operators.find(o => String(o.id) === op) : null;
+  const setOp = v => { const x = new URLSearchParams(sp); if (v) x.set('op', v); else x.delete('op'); setSp(x, { replace: true }); };
   const open = id => { const x = new URLSearchParams(sp); x.set('lead', id); setSp(x); };
   const [range, setRange] = useState('7');
   const [s, setS] = useState(null);
 
-  useEffect(() => { api('/stats', { query: rangeOf(range) }).then(setS).catch(e => toast(e.message, { type: 'err' })); }, [range, version, toast]);
+  useEffect(() => { api('/stats', { query: { ...rangeOf(range), operator: op } }).then(setS).catch(e => toast(e.message, { type: 'err' })); }, [range, op, version, toast]);
 
   const distribute = async () => {
     try {
@@ -33,7 +36,16 @@ export default function Dashboard() {
   return (
     <div className="page">
       <header className="page-head">
-        <h1>{admin ? 'Dashboard' : 'Natijalarim'}</h1>
+        <h1>{!admin ? 'Natijalarim' : opUser ? opUser.name : 'Dashboard'}</h1>
+        {admin && (
+          <div className="dash-op">
+            <select className="input sm" value={op} onChange={e => setOp(e.target.value)} aria-label="Operator">
+              <option value="">Barcha operatorlar</option>
+              {operators.map(o => <option key={o.id} value={o.id}>{o.name}{o.active ? '' : ' (o‘chirilgan)'}</option>)}
+            </select>
+            {opUser && <Link className="btn ghost sm" to={`/board?op=${opUser.id}`}>Kanbanini ochish</Link>}
+          </div>
+        )}
         <div className="seg sm">
           {RANGES.map(([k, l]) => <button key={k} className={range === k ? 'on' : ''} onClick={() => setRange(k)}>{l}</button>)}
         </div>
@@ -49,7 +61,7 @@ export default function Dashboard() {
             <em>bir sotuvga</em>
           </div>
           <div className="tile"><span>Jami leadlar</span><b>{s.total}</b><em>sotildi {s.byStatus.sotildi} · konversiya {pct(s.byStatus.sotildi, s.total)}%</em></div>
-          {admin ? (
+          {admin && !op ? (
             <div className={'tile' + (s.unassigned ? ' warn' : '')}>
               <span>Taqsimlanmagan</span><b>{s.unassigned}</b>
               {s.unassigned > 0 && <button className="btn sm" onClick={distribute}>Operatorlarga teng bo‘lish</button>}
@@ -88,7 +100,7 @@ export default function Dashboard() {
           <StatusBar byStatus={s.byStatus} total={s.total} />
         </section>
 
-        {admin && s.operators.length > 0 && (
+        {admin && !op && s.operators.length > 0 && (
           <section className="card-box">
             <h3>Operatorlar bo‘yicha tushum</h3>
             <div className="table-wrap">
@@ -109,8 +121,8 @@ export default function Dashboard() {
           </section>
         )}
 
-        <div className={admin ? 'grid2' : ''}>
-          {admin && <section className="card-box">
+        <div className={admin && !op ? 'grid2' : ''}>
+          {admin && !op && <section className="card-box">
             <h3>Operatorlar</h3>
             <div className="table-wrap">
               <table className="tbl">

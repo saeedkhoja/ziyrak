@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, pct } from '../lib.js';
+import { api, pct, fmtSumShort } from '../lib.js';
 import { Icon, Modal, Spinner } from '../ui.jsx';
 
 export default function Operators() {
@@ -29,10 +30,17 @@ export default function Operators() {
                     <span><b>{u.open_leads}</b> ochiq</span>
                     <span><b>{u.total_leads}</b> jami</span>
                     <span><b>{u.sold}</b> sotildi ({pct(u.sold, u.total_leads)}%)</span>
+                    {u.revenue > 0 && <span><b>{fmtSumShort(u.revenue)}</b> so‘m</span>}
                   </div>
                 )}
               </div>
-              {u.id !== user.id && <button className="btn ghost sm" onClick={() => setEdit(u)}>Tahrirlash</button>}
+              {(u.role === 'operator' || u.id !== user.id) && <div className="op-actions">
+                {u.role === 'operator' && <>
+                  <Link className="btn sm" to={`/board?op=${u.id}`}><Icon name="board" size={15} />Kanban</Link>
+                  <Link className="btn ghost sm" to={`/?op=${u.id}`}><Icon name="chart" size={15} />Natijalar</Link>
+                </>}
+                {u.id !== user.id && <button className="btn ghost sm" onClick={() => setEdit(u)}>Tahrirlash</button>}
+              </div>}
             </div>
           ))}
         </div>

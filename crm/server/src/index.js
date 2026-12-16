@@ -378,7 +378,9 @@ app.get('/api/stats', (req, res) => {
   const from = isoOrNull(req.query.from) || '1970-01-01T00:00:00.000Z';
   const to = isoOrNull(req.query.to) || '9999-12-31T00:00:00.000Z';
   const mine = req.user.role !== 'admin';
-  const scope = mine ? 'AND l.assigned_to = ' + Number(req.user.id) : '';
+  // operator — faqat o'zi; admin — hammasi yoki tanlangan operator
+  const opId = mine ? req.user.id : (req.query.operator ? +req.query.operator : null);
+  const scope = opId ? 'AND l.assigned_to = ' + Number(opId) : '';
   const byStatus = Object.fromEntries(STATUSES.map(s => [s, 0]));
   for (const r of db.prepare(`SELECT status, COUNT(*) AS n FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY status`).all(from, to)) byStatus[r.status] = r.n;
   const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
@@ -389,7 +391,7 @@ app.get('/api/stats', (req, res) => {
   const unassigned = mine ? 0 : db.prepare("SELECT COUNT(*) AS n FROM leads WHERE assigned_to IS NULL AND status IN ('yangi','boglanildi','qayta_aloqa')").get().n;
   const overdue = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE status = 'qayta_aloqa' AND callback_at < ? ${scope}`).get(now()).n;
 
-  const operators = mine ? [] : db.prepare(`SELECT u.id, u.name, u.active,
+  const operators = opId ? [] : db.prepare(`SELECT u.id, u.name, u.active,
       SUM(l.id IS NOT NULL) AS total,
       SUM(l.status = 'yangi') AS yangi, SUM(l.status = 'boglanildi') AS boglanildi, SUM(l.status = 'qayta_aloqa') AS qayta_aloqa,
       SUM(l.status = 'sotildi') AS sotildi, SUM(l.status = 'sotib_bolmaydi') AS sotib_bolmaydi,
