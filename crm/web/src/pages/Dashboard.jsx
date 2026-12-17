@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, STATUSES, startOfDay, addDays, pct, fmtSum, fmtSumShort, fmtNum, ago, displayName } from '../lib.js';
-import { Spinner } from '../ui.jsx';
+import { api, STATUSES, startOfDay, addDays, pct, fmtSum, fmtSumShort, fmtNum, ago, displayName, fmtTime, download, STATUS } from '../lib.js';
+import { Icon, Spinner } from '../ui.jsx';
 
 const RANGES = [['today', 'Bugun'], ['7', '7 kun'], ['30', '30 kun'], ['all', 'Hammasi']];
 function rangeOf(r) {
@@ -24,6 +24,15 @@ export default function Dashboard() {
   const [s, setS] = useState(null);
 
   useEffect(() => { api('/stats', { query: { ...rangeOf(range), operator: op } }).then(setS).catch(e => toast(e.message, { type: 'err' })); }, [range, op, version, toast]);
+
+  const sold = s ? (s.byStatus.sotildi || 0) + (s.byStatus.muvaffaqiyatli || 0) : 0;
+  const [dl, setDl] = useState(false);
+  const downloadDelivered = async () => {
+    setDl(true);
+    try { await download('/export/delivered', { ...rangeOf(range), operator: op }, 'muvaffaqiyatli-sotuvlar.xlsx'); }
+    catch (e) { toast(e.message, { type: 'err' }); }
+    finally { setDl(false); }
+  };
 
   const distribute = async () => {
     try {
@@ -56,11 +65,19 @@ export default function Dashboard() {
             <span>Tushum</span><b>{fmtSumShort(s.sales.revenue)}<small>so‘m</small></b>
             <em>{s.sales.count} ta sotuv{s.sales.no_amount > 0 ? ` · ${s.sales.no_amount} tasida summa yo‘q` : ''}</em>
           </div>
+          <div className="tile success" title={fmtSum(s.delivered.revenue)}>
+            <span>Muvaffaqiyatli sotuv</span><b>{fmtSumShort(s.delivered.revenue)}<small>so‘m</small></b>
+            <em>{s.delivered.count} ta yetkazildi</em>
+          </div>
+          <div className="tile transit" title={fmtSum(s.transit.revenue)}>
+            <span>Yo‘lda (mijozga chiqib ketyapti)</span><b>{fmtSumShort(s.transit.revenue)}<small>so‘m</small></b>
+            <em>hozir {s.transit.count} ta buyurtma yo‘lda</em>
+          </div>
           <div className="tile" title={fmtSum(s.sales.count ? s.sales.revenue / s.sales.count : 0)}>
             <span>O‘rtacha chek</span><b>{fmtSumShort(s.sales.count ? s.sales.revenue / s.sales.count : 0)}<small>so‘m</small></b>
             <em>bir sotuvga</em>
           </div>
-          <div className="tile"><span>Jami leadlar</span><b>{s.total}</b><em>sotildi {s.byStatus.sotildi} · konversiya {pct(s.byStatus.sotildi, s.total)}%</em></div>
+          <div className="tile"><span>Jami leadlar</span><b>{s.total}</b><em>sotildi {sold} · konversiya {pct(sold, s.total)}%</em></div>
           {admin && !op ? (
             <div className={'tile' + (s.unassigned ? ' warn' : '')}>
               <span>Taqsimlanmagan</span><b>{s.unassigned}</b>
@@ -70,7 +87,38 @@ export default function Dashboard() {
             <div className={'tile' + (s.overdue ? ' bad' : '')}><span>Muddati o‘tgan qayta aloqa</span><b>{s.overdue}</b></div>
           )}
         </div>
-        <p className="muted sm" style={{ margin: '-8px 0 14px' }}>Tushum sotilgan kun bo‘yicha hisoblanadi, leadlar soni — kelgan kun bo‘yicha.</p>
+        <p className="muted sm" style={{ margin: '-8px 0 14px' }}>Tushum — sotilgan kun bo‘yicha, muvaffaqiyatli — yetkazilgan kun bo‘yicha, leadlar soni — kelgan kun bo‘yicha. “Yo‘lda” — hozirgi holat.</p>
+
+        <section className="card-box delivered-box">
+          <div className="box-head">
+            <div>
+              <h3>Muvaffaqiyatli sotuvlar</h3>
+              <p className="muted sm">Mijozga yetkazilgan va sotuv bo‘lgan buyurtmalar — kuryerdan pul yig‘ish uchun Excel’ni yuklab oling.</p>
+            </div>
+            <button className="btn success" onClick={downloadDelivered} disabled={dl || !s.delivered.count}>
+              <Icon name="download" size={16} />{dl ? 'Tayyorlanmoqda…' : 'Excel yuklab olish'}
+            </button>
+          </div>
+          {s.deliveredList.length ? <>
+            <div className="table-wrap">
+              <table className="tbl">
+                <thead><tr><th>Yetkazildi</th><th>Mijoz</th><th>Manzil</th>{admin && !op && <th>Operator</th>}<th className="num">Summa</th></tr></thead>
+                <tbody>
+                  {s.deliveredList.map(x => (
+                    <tr key={x.id} className="click" onClick={() => open(x.id)}>
+                      <td className="nowrap">{fmtTime(x.delivered_at)}</td>
+                      <td><b>{displayName(x)}</b><div className="muted sm">{x.phone}</div></td>
+                      <td className="addr-cell">{x.order_address}</td>
+                      {admin && !op && <td>{x.operator_name || '—'}</td>}
+                      <td className="num"><b>{fmtNum(x.sale_amount)}</b></td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot><tr><td colSpan={admin && !op ? 4 : 3}>Jami: {s.delivered.count} ta{s.delivered.count > s.deliveredList.length ? ` (oxirgi ${s.deliveredList.length} tasi ko‘rsatildi, hammasi Excel’da)` : ''}</td><td className="num"><b>{fmtSum(s.delivered.revenue)}</b></td></tr></tfoot>
+              </table>
+            </div>
+          </> : <p className="muted">Bu davrda muvaffaqiyatli sotuv yo‘q. Kanbanda “Sotildi”dan “Muvaffaqiyatli sotuv”ga o‘tkazilgan buyurtmalar shu yerda chiqadi.</p>}
+        </section>
 
         {s.dailySales.length > 0 && (
           <div className="grid2">
@@ -85,7 +133,7 @@ export default function Dashboard() {
                   <li key={x.id}>
                     <button className="sl-main" onClick={() => open(x.id)}>
                       <b>{displayName(x)}</b>
-                      <span>{ago(x.status_at)}{admin && x.operator_name ? ' · ' + x.operator_name : ''}{x.site ? ' · ' + String(x.site).toUpperCase() : ''}</span>
+                      <span><i className="dot" style={{ '--c': STATUS[x.status]?.color }} />{STATUS[x.status]?.label} · {ago(x.sold_at)}{admin && x.operator_name ? ' · ' + x.operator_name : ''}{x.site ? ' · ' + String(x.site).toUpperCase() : ''}</span>
                     </button>
                     <span className="sl-sum">{x.sale_amount ? fmtSum(x.sale_amount) : '—'}</span>
                   </li>
@@ -105,12 +153,13 @@ export default function Dashboard() {
             <h3>Operatorlar bo‘yicha tushum</h3>
             <div className="table-wrap">
               <table className="tbl">
-                <thead><tr><th>Operator</th><th className="num">Sotuvlar</th><th className="num">Tushum</th><th className="num">O‘rtacha chek</th><th className="num">Ulush</th></tr></thead>
+                <thead><tr><th>Operator</th><th className="num">Sotuvlar</th><th className="num">Tushum</th><th className="num">Muvaffaqiyatli</th><th className="num">O‘rtacha chek</th><th className="num">Ulush</th></tr></thead>
                 <tbody>
                   {s.operators.map(o => (
                     <tr key={o.id} className={o.active ? '' : 'dim'}>
                       <td>{o.name}</td><td className="num">{o.sales || 0}</td>
                       <td className="num"><b>{fmtNum(o.revenue)}</b></td>
+                      <td className="num">{fmtNum(o.delivered)}</td>
                       <td className="num">{o.sales ? fmtNum(o.revenue / o.sales) : '—'}</td>
                       <td className="num">{pct(o.revenue, s.sales.revenue)}%</td>
                     </tr>
@@ -132,10 +181,10 @@ export default function Dashboard() {
                     <tr key={o.id} className={o.active ? '' : 'dim'}>
                       <td>{o.name}</td><td className="num">{o.total || 0}</td>
                       {STATUSES.map(x => <td key={x.key} className="num">{o[x.key] || 0}</td>)}
-                      <td className="num"><b>{pct(o.sotildi, o.total)}%</b></td>
+                      <td className="num"><b>{pct((o.sotildi || 0) + (o.muvaffaqiyatli || 0), o.total)}%</b></td>
                     </tr>
                   ))}
-                  {!s.operators.length && <tr><td colSpan={8} className="muted">Operator yo‘q — <Link to="/operators">qo‘shing</Link></td></tr>}
+                  {!s.operators.length && <tr><td colSpan={STATUSES.length + 3} className="muted">Operator yo‘q — <Link to="/operators">qo‘shing</Link></td></tr>}
                 </tbody>
               </table>
             </div>

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
-import { api, getToken, setToken, STATUS, fmtTime, fmtPhone, toLocalInput, addDays, displayName, fmtNum, fmtSum, parseSum } from './lib.js';
+import { api, getToken, setToken, STATUS, fmtTime, fmtPhone, toLocalInput, addDays, displayName, fmtNum, fmtSum, parseSum, isSold } from './lib.js';
 import { enablePush, pushSupported, registerSW } from './push.js';
 import { Icon, Modal, useMobile } from './ui.jsx';
 import Login from './pages/Login.jsx';
@@ -53,10 +53,12 @@ export default function App() {
     api('/users').then(us => setOperators(us.filter(u => u.role === 'operator'))).catch(() => {});
   }, [user, version]);
 
-  // Holatni o'zgartirish: qayta aloqa / sotildi / sotib bo'lmaydi — oyna orqali, qolganlari darhol (bekor qilish imkoni bilan)
+  // Holatni o'zgartirish: qayta aloqa / sotildi / sotib bo'lmaydi — oyna orqali, qolganlari darhol (bekor qilish imkoni bilan).
+  // Muvaffaqiyatli: summa va manzil oldindan bo'lsa — darhol, bo'lmasa (yoki qayta tahrirlash) — oyna orqali.
   const changeStatus = useCallback((lead, to, onLocal) => {
-    if (lead.status === to && to !== 'qayta_aloqa' && to !== 'sotildi') return; // qayta aloqa vaqti va buyurtma manzilini qayta belgilash mumkin
-    if (to === 'qayta_aloqa' || to === 'sotildi' || to === 'sotib_bolmaydi') {
+    const soldForm = to === 'sotildi' || (to === 'muvaffaqiyatli' && (lead.status === to || !lead.sale_amount || !lead.order_address));
+    if (lead.status === to && to !== 'qayta_aloqa' && !soldForm) return; // qayta aloqa vaqti, summa va manzilni qayta belgilash mumkin
+    if (to === 'qayta_aloqa' || to === 'sotib_bolmaydi' || soldForm) {
       setDialog({ lead, to, onLocal });
       return;
     }
@@ -131,7 +133,7 @@ function quickTimes() {
 function StatusDialog({ lead, to, onLocal, onClose }) {
   const { toast, bump } = useApp();
   const isCb = to === 'qayta_aloqa';
-  const isSold = to === 'sotildi';
+  const isSoldTo = isSold(to);
   const [comment, setComment] = useState(lead.status === 'qayta_aloqa' && isCb ? lead.callback_note || '' : '');
   const [address, setAddress] = useState(lead.order_address || '');
   const [amount, setAmount] = useState(lead.sale_amount ? fmtNum(lead.sale_amount) : '');
@@ -143,24 +145,25 @@ function StatusDialog({ lead, to, onLocal, onClose }) {
     e?.preventDefault();
     if (isCb && !comment.trim()) return setErr('Izoh yozing: mijoz bilan nima kelishildi?');
     if (isCb && !when) return setErr('Qayta aloqa vaqtini tanlang');
-    if (isSold && !parseSum(amount)) return setErr('Necha so‘mga sotilganini yozing');
-    if (isSold && !address.trim()) return setErr('Buyurtma qayerga yuborilishini yozing');
+    if (isSoldTo && !parseSum(amount)) return setErr('Necha so‘mga sotilganini yozing');
+    if (isSoldTo && !address.trim()) return setErr('Buyurtma qayerga yuborilishini yozing');
     setBusy(true);
     try {
-      const body = isSold ? { status: to, order_address: address, sale_amount: parseSum(amount) } : { status: to, comment, callback_at: isCb ? new Date(when).toISOString() : undefined };
+      const body = isSoldTo ? { status: to, order_address: address, sale_amount: parseSum(amount) } : { status: to, comment, callback_at: isCb ? new Date(when).toISOString() : undefined };
       const u = await api(`/leads/${lead.id}/status`, { method: 'POST', body });
       onLocal?.(u); bump();
-      toast(isCb ? `Qayta aloqa: ${fmtTime(u.callback_at)} — eslatma keladi` : isSold ? `Sotildi: ${displayName(lead)} — ${fmtSum(u.sale_amount)}` : `${displayName(lead)} → ${STATUS[to].label}`);
+      toast(isCb ? `Qayta aloqa: ${fmtTime(u.callback_at)} — eslatma keladi` : isSoldTo ? `${STATUS[to].label}: ${displayName(lead)} — ${fmtSum(u.sale_amount)}` : `${displayName(lead)} → ${STATUS[to].label}`);
       onClose();
     } catch (e) { setErr(e.message); setBusy(false); }
   };
 
   return (
-    <Modal title={isCb ? 'Qayta aloqa' : isSold ? 'Buyurtmani tasdiqlash' : 'Sotib bo‘lmaydi'} onClose={onClose}
-      footer={<><button className="btn ghost" onClick={onClose}>Bekor</button><button className="btn" style={{ background: STATUS[to].color }} disabled={busy} onClick={submit}>{isSold ? 'Tasdiqlash' : 'Saqlash'}</button></>}>
+    <Modal title={isCb ? 'Qayta aloqa' : to === 'muvaffaqiyatli' ? 'Muvaffaqiyatli sotuv' : isSoldTo ? 'Buyurtmani tasdiqlash' : 'Sotib bo‘lmaydi'} onClose={onClose}
+      footer={<><button className="btn ghost" onClick={onClose}>Bekor</button><button className="btn" style={{ background: STATUS[to].color }} disabled={busy} onClick={submit}>{isSoldTo ? 'Tasdiqlash' : 'Saqlash'}</button></>}>
       <form onSubmit={submit} className="stack">
         <div className="lead-mini"><b>{displayName(lead)}</b><span>{fmtPhone(lead.phone)}</span></div>
-        {isSold ? <>
+        {isSoldTo ? <>
+          {STATUS[to].hint && <p className="dlg-hint" style={{ '--c': STATUS[to].color }}>{STATUS[to].hint}</p>}
           <label className="lbl" htmlFor="sale-amount">Necha so‘mga sotildi?</label>
           <div className="sum-input">
             <input id="sale-amount" className="input" inputMode="numeric" autoComplete="off" autoFocus placeholder="Masalan: 450 000"

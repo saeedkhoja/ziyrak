@@ -2,7 +2,8 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { db, STATUSES, now, tx, addEvent, ensureAdmin, getSetting, setSetting } from './db.js';
+import { db, STATUSES, SOLD, now, tx, addEvent, ensureAdmin, getSetting, setSetting } from './db.js';
+import { buildXlsx, S as XS } from './xlsx.js';
 import { normalizeIncoming, registerSiteFields, listSites, updateSite, createSite, getSiteByKey, cleanSiteKey, cleanKey } from './sites.js';
 import { signToken, publicUser, requireAuth, requireAdmin } from './auth.js';
 import { vapidPublicKey, saveSubscription, removeSubscription, pushToUser, pushToAdmins, startCallbackScheduler } from './push.js';
@@ -14,7 +15,8 @@ app.set('trust proxy', true);
 app.disable('x-powered-by');
 
 const OPEN = ['yangi', 'boglanildi', 'qayta_aloqa'];
-const STATUS_LABEL = { yangi: 'Yangi', boglanildi: 'Bog‘lanildi', qayta_aloqa: 'Qayta aloqa', sotildi: 'Sotildi', sotib_bolmaydi: 'Sotib bo‘lmaydi' };
+const STATUS_LABEL = { yangi: 'Yangi', boglanildi: 'Bog‘lanildi', qayta_aloqa: 'Qayta aloqa', sotildi: 'Sotildi', muvaffaqiyatli: 'Muvaffaqiyatli sotuv', sotib_bolmaydi: 'Sotib bo‘lmaydi' };
+const SOLD_SQL = `('sotildi','muvaffaqiyatli')`;
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const bad = msg => { throw new HttpError(400, msg); };
@@ -188,7 +190,8 @@ app.get('/api/board', (req, res) => {
   const items = db.prepare(`${LEAD_SELECT} WHERE ${scope} (
       l.status IN ('yangi','boglanildi')
       OR (l.status = 'qayta_aloqa' AND (l.callback_at IS NULL OR l.callback_at < ?))
-      OR (l.status IN ('sotildi','sotib_bolmaydi') AND l.status_at >= ? AND l.status_at < ?)
+      OR l.status = 'sotildi'   -- mijozga chiqib ketyapti: yetkazilguncha har kuni ko'rinib turadi
+      OR (l.status IN ('muvaffaqiyatli','sotib_bolmaydi') AND l.status_at >= ? AND l.status_at < ?)
     ) ORDER BY l.status_at DESC, l.id DESC`).all(...args, to, from, to).map(rowToLead);
   const later = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE ${scope} l.status = 'qayta_aloqa' AND l.callback_at >= ?`).get(...args, to).n;
   res.json({ items, later });
@@ -256,20 +259,26 @@ app.post('/api/leads/:id/status', (req, res) => {
     if (!callbackAt) bad('Qayta aloqa vaqtini belgilang');
     if (!comment) bad('Qayta aloqa uchun izoh yozing');
   }
-  // Sotildi: buyurtmani tasdiqlash — qayerga yuborilishi majburiy
+  // Sotildi / Muvaffaqiyatli: summa va buyurtma manzili majburiy (berilmasa — oldingisi qoladi)
   let address = lead.order_address, amount = lead.sale_amount;
-  if (status === 'sotildi') {
-    address = String(req.body.order_address || '').trim().slice(0, 500);
-    if (!address) bad('Buyurtma manzilini yozing');
-    amount = parseAmount(req.body.sale_amount);
+  const sold = SOLD.includes(status);
+  if (sold) {
+    if (req.body.order_address !== undefined) address = String(req.body.order_address || '').trim().slice(0, 500);
+    if (req.body.sale_amount !== undefined) amount = parseAmount(req.body.sale_amount);
     if (!amount) bad('Necha so‘mga sotilganini yozing');
+    if (!address) bad('Buyurtma manzilini yozing');
   }
   if (status === lead.status && status !== 'qayta_aloqa' && address === lead.order_address && amount === lead.sale_amount) return res.json(lead);
   const stamp = now();
+  // sotuv sanasi — sotuvga birinchi o'tganda; yetkazilgan sana — muvaffaqiyatliga o'tganda
+  const soldAt = sold ? (SOLD.includes(lead.status) && lead.sold_at ? lead.sold_at : stamp) : lead.sold_at;
+  const deliveredAt = status === 'muvaffaqiyatli' ? (lead.status === 'muvaffaqiyatli' && lead.delivered_at ? lead.delivered_at : stamp) : null;
   tx(() => {
-    db.prepare(`UPDATE leads SET status = ?, status_at = ?, updated_at = ?, callback_at = ?, callback_note = ?, callback_notified = 0, order_address = ?, sale_amount = ? WHERE id = ?`)
-      .run(status, status === lead.status ? lead.status_at : stamp, stamp, callbackAt, status === 'qayta_aloqa' ? comment : null, address, amount, lead.id);
-    const text = status === 'sotildi' ? `Summa: ${fmtSum(amount)}\nBuyurtma manzili: ${address}${comment ? '\n' + comment : ''}` : comment || null;
+    db.prepare(`UPDATE leads SET status = ?, status_at = ?, updated_at = ?, callback_at = ?, callback_note = ?, callback_notified = 0, order_address = ?, sale_amount = ?, sold_at = ?, delivered_at = ? WHERE id = ?`)
+      .run(status, status === lead.status ? lead.status_at : stamp, stamp, callbackAt, status === 'qayta_aloqa' ? comment : null, address, amount, soldAt, deliveredAt, lead.id);
+    const text = status === 'sotildi' ? `Summa: ${fmtSum(amount)}\nBuyurtma manzili: ${address}${comment ? '\n' + comment : ''}`
+      : status === 'muvaffaqiyatli' ? `Yetkazildi, sotuv yakunlandi: ${fmtSum(amount)}\nManzil: ${address}${comment ? '\n' + comment : ''}`
+      : comment || null;
     addEvent(lead.id, req.user.id, 'status', { from: lead.status, to: status, text, callbackAt });
   });
   res.json(loadLead(lead.id, req.user));
@@ -334,8 +343,8 @@ app.get('/api/users', requireAdmin, (req, res) => {
   const users = db.prepare(`SELECT u.id, u.login, u.name, u.role, u.active, u.created_at,
       (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ('yangi','boglanildi','qayta_aloqa')) AS open_leads,
       (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id) AS total_leads,
-      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status = 'sotildi') AS sold,
-      (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND l.status = 'sotildi') AS revenue
+      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ${SOLD_SQL}) AS sold,
+      (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ${SOLD_SQL}) AS revenue
     FROM users u ORDER BY u.role, u.name`).all();
   res.json(users.map(u => ({ ...u, active: !!u.active })));
 });
@@ -385,39 +394,46 @@ app.get('/api/stats', (req, res) => {
   for (const r of db.prepare(`SELECT status, COUNT(*) AS n FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY status`).all(from, to)) byStatus[r.status] = r.n;
   const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
   // Tushum — sotilgan sana (status_at) bo'yicha: bugun sotilgani bugungi pulga kiradi
-  const SALE = `l.status = 'sotildi' AND l.status_at >= ? AND l.status_at < ?`;
-  const sales = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue, SUM(sale_amount IS NULL) AS no_amount
+  const SALE = `l.status IN ${SOLD_SQL} AND l.sold_at >= ? AND l.sold_at < ?`;
+  const DONE = `l.status = 'muvaffaqiyatli' AND l.delivered_at >= ? AND l.delivered_at < ?`;
+  const sales = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue, COALESCE(SUM(sale_amount IS NULL), 0) AS no_amount
     FROM leads l WHERE ${SALE} ${scope}`).get(from, to);
+  // muvaffaqiyatli (yetkazilgan) — yetkazilgan kun bo'yicha; yo'lda — hozir "sotildi"da turganlar (sanadan qat'i nazar)
+  const delivered = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue FROM leads l WHERE ${DONE} ${scope}`).get(from, to);
+  const transit = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue FROM leads l WHERE l.status = 'sotildi' ${scope}`).get();
+  const deliveredList = db.prepare(`SELECT l.id, l.name, l.phone, l.sale_amount, l.order_address, l.delivered_at, u.name AS operator_name
+    FROM leads l LEFT JOIN users u ON u.id = l.assigned_to WHERE ${DONE} ${scope} ORDER BY l.delivered_at DESC LIMIT 20`).all(from, to);
   const unassigned = mine ? 0 : db.prepare("SELECT COUNT(*) AS n FROM leads WHERE assigned_to IS NULL AND status IN ('yangi','boglanildi','qayta_aloqa')").get().n;
   const overdue = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE status = 'qayta_aloqa' AND callback_at < ? ${scope}`).get(now()).n;
 
   const operators = opId ? [] : db.prepare(`SELECT u.id, u.name, u.active,
       SUM(l.id IS NOT NULL) AS total,
       SUM(l.status = 'yangi') AS yangi, SUM(l.status = 'boglanildi') AS boglanildi, SUM(l.status = 'qayta_aloqa') AS qayta_aloqa,
-      SUM(l.status = 'sotildi') AS sotildi, SUM(l.status = 'sotib_bolmaydi') AS sotib_bolmaydi,
+      SUM(l.status = 'sotildi') AS sotildi, SUM(l.status = 'muvaffaqiyatli') AS muvaffaqiyatli, SUM(l.status = 'sotib_bolmaydi') AS sotib_bolmaydi,
       (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND ${SALE}) AS sales,
-      (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND ${SALE}) AS revenue
+      (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND ${SALE}) AS revenue,
+      (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND ${DONE}) AS delivered
     FROM users u LEFT JOIN leads l ON l.assigned_to = u.id AND l.created_at >= ? AND l.created_at < ?
-    WHERE u.role = 'operator' GROUP BY u.id ORDER BY revenue DESC, sotildi DESC, total DESC`).all(from, to, from, to, from, to);
+    WHERE u.role = 'operator' GROUP BY u.id ORDER BY revenue DESC, total DESC`).all(from, to, from, to, from, to, from, to);
 
-  const sources = db.prepare(`SELECT COALESCE(source,'—') AS source, COUNT(*) AS total, SUM(status='sotildi') AS sold, COALESCE(SUM(CASE WHEN status='sotildi' THEN sale_amount END), 0) AS revenue
+  const sources = db.prepare(`SELECT COALESCE(source,'—') AS source, COUNT(*) AS total, SUM(status IN ${SOLD_SQL}) AS sold, COALESCE(SUM(CASE WHEN status IN ${SOLD_SQL} THEN sale_amount END), 0) AS revenue
     FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY source ORDER BY total DESC LIMIT 12`).all(from, to);
 
   // landing versiyalari bo'yicha (qaysi dizayn yaxshiroq sotadi)
-  const sites = db.prepare(`SELECT COALESCE(l.site,'—') AS site, s.name, COUNT(*) AS total, SUM(l.status='sotildi') AS sold, SUM(l.status='sotib_bolmaydi') AS lost, COALESCE(SUM(CASE WHEN l.status='sotildi' THEN l.sale_amount END), 0) AS revenue
+  const sites = db.prepare(`SELECT COALESCE(l.site,'—') AS site, s.name, COUNT(*) AS total, SUM(l.status IN ${SOLD_SQL}) AS sold, SUM(l.status='sotib_bolmaydi') AS lost, COALESCE(SUM(CASE WHEN l.status IN ${SOLD_SQL} THEN l.sale_amount END), 0) AS revenue
     FROM leads l LEFT JOIN sites s ON s.key = l.site WHERE l.created_at >= ? AND l.created_at < ? ${scope} GROUP BY l.site ORDER BY total DESC`).all(from, to);
 
   // kunlar kesimida (Toshkent vaqti, UTC+5)
-  const daily = db.prepare(`SELECT date(created_at, '+5 hours') AS day, COUNT(*) AS total, SUM(status='sotildi') AS sold
+  const daily = db.prepare(`SELECT date(created_at, '+5 hours') AS day, COUNT(*) AS total, SUM(status IN ${SOLD_SQL}) AS sold
     FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY day ORDER BY day`).all(from, to);
-  const dailySales = db.prepare(`SELECT date(status_at, '+5 hours') AS day, COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue
+  const dailySales = db.prepare(`SELECT date(sold_at, '+5 hours') AS day, COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue
     FROM leads l WHERE ${SALE} ${scope} GROUP BY day ORDER BY day`).all(from, to);
 
   // oxirgi sotuvlar ro'yxati
-  const recentSales = db.prepare(`SELECT l.id, l.name, l.phone, l.sale_amount, l.status_at, l.site, u.name AS operator_name
-    FROM leads l LEFT JOIN users u ON u.id = l.assigned_to WHERE ${SALE} ${scope} ORDER BY l.status_at DESC LIMIT 15`).all(from, to);
+  const recentSales = db.prepare(`SELECT l.id, l.name, l.phone, l.status, l.sale_amount, l.sold_at, l.site, u.name AS operator_name
+    FROM leads l LEFT JOIN users u ON u.id = l.assigned_to WHERE ${SALE} ${scope} ORDER BY l.sold_at DESC LIMIT 15`).all(from, to);
 
-  res.json({ total, byStatus, unassigned, overdue, operators, sources, sites, daily, sales, dailySales, recentSales });
+  res.json({ total, byStatus, unassigned, overdue, operators, sources, sites, daily, sales, dailySales, recentSales, delivered, transit, deliveredList });
 });
 
 /* ---------- Faoliyat jurnali (admin hamma jarayonni ko'radi) ---------- */
@@ -462,10 +478,52 @@ app.get('/api/export/leads', requireAdmin, (req, res) => {
   const fieldKeys = [...new Set(rows.flatMap(r => Object.keys(r.fields)))];
   const head = ['ID', 'Sayt', 'Forma', 'Ism', 'Telefon', ...fieldKeys.map(k => labelOf[k] || k), 'Holat', 'Summa (so‘m)', 'Buyurtma manzili', 'Operator', 'Manba', 'Kampaniya', 'Kelgan vaqti', 'Qayta aloqa'];
   const esc = v => { const s = String(v ?? ''); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const lines = [head, ...rows.map(r => [r.id, r.site, r.form, r.name, r.phone, ...fieldKeys.map(k => r.fields[k]), STATUS_LABEL[r.status], r.status === 'sotildi' ? r.sale_amount : '', r.order_address, r.operator_name, r.source, r.meta.utm_campaign, r.created_at, r.callback_at])];
+  const lines = [head, ...rows.map(r => [r.id, r.site, r.form, r.name, r.phone, ...fieldKeys.map(k => r.fields[k]), STATUS_LABEL[r.status], SOLD.includes(r.status) ? r.sale_amount : '', r.order_address, r.operator_name, r.source, r.meta.utm_campaign, r.created_at, r.callback_at])];
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', `attachment; filename="leadlar-${new Date().toISOString().slice(0, 10)}.csv"`);
   res.send('\uFEFF' + lines.map(l => l.map(esc).join(';')).join('\n'));
+});
+
+/* ---------- Muvaffaqiyatli sotuvlar — kuryerdan pul yig'ish uchun Excel (.xlsx) ---------- */
+// admin: hammasi yoki ?operator=; operator: faqat o'ziniki. Sana — yetkazilgan kun bo'yicha.
+app.get('/api/export/delivered', (req, res) => {
+  const from = isoOrNull(req.query.from), to = isoOrNull(req.query.to);
+  const opId = req.user.role !== 'admin' ? req.user.id : (req.query.operator ? +req.query.operator : null);
+  const where = ["l.status = 'muvaffaqiyatli'"], args = [];
+  if (from) { where.push('l.delivered_at >= ?'); args.push(from); }
+  if (to) { where.push('l.delivered_at < ?'); args.push(to); }
+  if (opId) { where.push('l.assigned_to = ?'); args.push(opId); }
+  const rows = db.prepare(`${LEAD_SELECT} WHERE ${where.join(' AND ')} ORDER BY l.delivered_at, l.id`).all(...args);
+
+  // Toshkent vaqti (UTC+5)
+  const tz = iso => { if (!iso) return ''; const d = new Date(new Date(iso).getTime() + 5 * 3600e3); const p = n => String(n).padStart(2, '0');
+    return `${p(d.getUTCDate())}.${p(d.getUTCMonth() + 1)}.${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; };
+  const day = iso => tz(iso).slice(0, 10);
+  const lastDay = to ? new Date(new Date(to).getTime() - 1).toISOString() : null;
+  const period = from && to ? (day(from) === day(lastDay) ? day(from) : `${day(from)} – ${day(lastDay)}`) : 'barcha vaqt';
+  const opName = opId ? db.prepare('SELECT name FROM users WHERE id = ?').get(opId)?.name : null;
+
+  const head = ['№', 'Yetkazilgan vaqt', 'Mijoz', 'Telefon', 'Manzil', 'Summa (so‘m)', 'Operator', 'Sotilgan vaqt', 'Lead ID', 'Kuryer pulni topshirdi'];
+  const total = rows.reduce((a, r) => a + (r.sale_amount || 0), 0);
+  const first = 4, last = first + rows.length - 1; // ma'lumot qatorlari (1 — sarlavha, 2 — bo'sh, 3 — ustun nomlari)
+  const sheet = [
+    [{ v: `Muvaffaqiyatli sotuvlar · ${period}${opName ? ' · ' + opName : ''}`, s: XS.title }],
+    [],
+    head.map(v => ({ v, s: XS.head })),
+    ...rows.map((r, i) => [
+      { v: i + 1 }, tz(r.delivered_at), r.name || NO_NAME, r.phone, { v: r.order_address || '', s: XS.wrap },
+      { v: r.sale_amount || 0, s: XS.money }, r.operator_name || '', tz(r.sold_at), { v: r.id }, '',
+    ].map(c => (c && typeof c === 'object' ? c : { v: c ?? '' }))),
+    [{ v: '', s: XS.totalLabel }, { v: `Jami: ${rows.length} ta sotuv`, s: XS.totalLabel }, { v: '', s: XS.totalLabel }, { v: '', s: XS.totalLabel }, { v: '', s: XS.totalLabel },
+      rows.length ? { f: `SUM(F${first}:F${last})`, v: total, s: XS.totalMoney } : { v: 0, s: XS.totalMoney },
+      { v: '', s: XS.totalLabel }, { v: '', s: XS.totalLabel }, { v: '', s: XS.totalLabel }, { v: '', s: XS.totalLabel }],
+  ];
+  const buf = buildXlsx(sheet, { sheetName: 'Muvaffaqiyatli sotuvlar', widths: [5, 17, 22, 16, 40, 15, 16, 17, 9, 14], freezeRow: 3, merges: ['A1:J1'] });
+  const fn = d => d.split('.').reverse().join('-'); // 17.12.2026 → 2026-12-17
+  const stamp = from && to ? `${fn(day(from))}_${fn(day(lastDay))}` : fn(day(now()));
+  res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.set('Content-Disposition', `attachment; filename="muvaffaqiyatli-sotuvlar-${stamp}.xlsx"`);
+  res.send(buf);
 });
 
 /* ---------- Sozlamalar ---------- */

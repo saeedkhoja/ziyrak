@@ -503,3 +503,23 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
 .dash-op { display: flex; gap: 8px; align-items: center; margin-left: auto; }
 .dash-op .input.sm { min-width: 190px; }
 @media (max-width: 760px) { .dash-op { width: 100%; } .dash-op .input.sm { flex: 1; min-width: 0; } }
+
+/* sotildi (yo'lda) va muvaffaqiyatli sotuv */
+.kanban { grid-template-columns: repeat(6, minmax(220px, 1fr)); }
+.col-hint { margin: -6px 14px 8px; font-size: 11.5px; font-weight: 600; color: var(--muted); line-height: 1.3; }
+.col-hint.m { margin: 0 0 8px; padding: 7px 10px; border-radius: 9px; background: color-mix(in srgb, var(--c) 10%, #fff); color: var(--c); font-size: 12.5px; }
+.dlg-hint { padding: 8px 11px; border-radius: 9px; background: color-mix(in srgb, var(--c) 10%, #fff); color: var(--c); font-weight: 700; font-size: 13px; }
+.tiles { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+.tile.success { background: #E6F5EE; border-color: #B9E2CC; } .tile.success b { color: #146C47; }
+.tile.transit { background: #E8F4F7; border-color: #BFE0E8; } .tile.transit b { color: #0E5B70; }
+.box-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.box-head h3 { margin-bottom: 2px; }
+.btn.success { background: #1A9460; }
+.btn.success svg { margin-right: 6px; }
+.delivered-box { border-color: #B9E2CC; }
+.tbl tr.click { cursor: pointer; } .tbl tr.click:hover td { background: #F6F8FB; }
+.tbl tfoot td { font-weight: 700; border-top: 2px solid var(--line); background: #FFF8E6; }
+.addr-cell { max-width: 320px; white-space: normal; font-size: 13px; }
+.sale-list .sl-main span .dot { margin-right: 5px; }
+@media (max-width: 760px) { .box-head .btn { width: 100%; justify-content: center; } }

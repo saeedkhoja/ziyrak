@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, STATUSES, STATUS, dayRange, addDays, startOfDay, fmtDate, dayLabel, fmtTime, fmtPhone, ago, leadFields, displayName, fmtSum, fmtSumShort } from '../lib.js';
+import { api, STATUSES, STATUS, dayRange, addDays, startOfDay, fmtDate, dayLabel, fmtTime, fmtPhone, ago, leadFields, displayName, fmtSum, fmtSumShort, isSold } from '../lib.js';
 import { Icon, Empty, Spinner, useMobile } from '../ui.jsx';
 
 export default function Board() {
@@ -38,8 +38,11 @@ export default function Board() {
   }, [data, q]);
 
   const isToday = +day === +startOfDay(new Date());
-  const doneToday = cols.sotildi?.length || 0;
-  const revenueToday = (cols.sotildi || []).reduce((a, l) => a + (l.sale_amount || 0), 0);
+  // shu kuni bo'lgan sotuvlar (sotildi + muvaffaqiyatli, sotuv sanasi bo'yicha)
+  const { from: dFrom, to: dTo } = dayRange(day);
+  const soldDay = (data?.items || []).filter(l => isSold(l.status) && l.sold_at >= dFrom && l.sold_at < dTo);
+  const doneToday = soldDay.length;
+  const revenueToday = soldDay.reduce((a, l) => a + (l.sale_amount || 0), 0);
   const openCount = (cols.yangi?.length || 0) + (cols.boglanildi?.length || 0) + (cols.qayta_aloqa?.length || 0);
 
   return (
@@ -86,6 +89,7 @@ export default function Board() {
               </button>
             ))}
           </div>
+          {STATUS[tab].hint && <p className="col-hint m" style={{ '--c': STATUS[tab].color }}>{STATUS[tab].hint}</p>}
           {hint && (
             <p className="swipe-hint">
               <span>Kartani <b>o‘ngga</b> suring — keyingi holat, <b>chapga</b> — oldingi. Uzoqroq sursangiz bir nechta holat o‘tadi.</span>
@@ -118,6 +122,7 @@ function Column({ s, items, admin, later, onOpen, onMove }) {
         try { const lead = JSON.parse(e.dataTransfer.getData('application/json')); if (lead.status !== s.key) onMove(lead, s.key); } catch { /* boshqa narsa tashlandi */ }
       }}>
       <h2 className="col-h"><i />{s.label}<span>{items.length}</span></h2>
+      {s.hint && <p className="col-hint">{s.hint}</p>}
       <div className="col-body">
         {items.map(l => <LeadCard key={l.id} lead={l} admin={admin} desktop onOpen={() => onOpen(l.id)} onMove={to => onMove(l, to)} />)}
         {!items.length && <div className="col-empty">Bu yerga sudrang</div>}
@@ -189,7 +194,7 @@ function LeadCard({ lead, admin, desktop, onOpen, onMove }) {
         onClick={() => !swiped.current && onOpen()}
         onKeyDown={e => {
           if (e.key === 'Enter') onOpen();
-          if (e.key === 'ArrowRight' && idx < 4) onMove(STATUSES[idx + 1].key);
+          if (e.key === 'ArrowRight' && idx < STATUSES.length - 1) onMove(STATUSES[idx + 1].key);
           if (e.key === 'ArrowLeft' && idx > 0) onMove(STATUSES[idx - 1].key);
         }}>
         <div className="lc-top">
@@ -203,15 +208,15 @@ function LeadCard({ lead, admin, desktop, onOpen, onMove }) {
           <div className={'lc-cb' + (overdue ? ' late' : '')}><Icon name="clock" size={14} />{fmtTime(lead.callback_at)}{overdue && ' · vaqti o‘tdi'}</div>
         )}
         {lead.callback_note && lead.status === 'qayta_aloqa' && <p className="lc-note">{lead.callback_note}</p>}
-        {lead.status === 'sotildi' && lead.sale_amount > 0 && <p className="lc-sum">{fmtSum(lead.sale_amount)}</p>}
-        {lead.status === 'sotildi' && lead.order_address && <p className="lc-addr"><Icon name="pin" size={13} />{lead.order_address}</p>}
+        {isSold(lead.status) && lead.sale_amount > 0 && <p className="lc-sum">{fmtSum(lead.sale_amount)}</p>}
+        {isSold(lead.status) && lead.order_address && <p className="lc-addr"><Icon name="pin" size={13} />{lead.order_address}</p>}
         <div className="lc-foot">
           <span>{lead.status === 'yangi' ? ago(lead.created_at) : ago(lead.status_at)}</span>
           {admin && <span className="lc-op">{lead.operator_name || 'Taqsimlanmagan'}</span>}
           {desktop && (
             <span className="lc-arrows">
               <button className="mini" disabled={idx === 0} onClick={e => { e.stopPropagation(); onMove(STATUSES[idx - 1].key); }} aria-label="Oldingi holat"><Icon name="left" size={14} /></button>
-              <button className="mini" disabled={idx === 4} onClick={e => { e.stopPropagation(); onMove(STATUSES[idx + 1].key); }} aria-label="Keyingi holat"><Icon name="right" size={14} /></button>
+              <button className="mini" disabled={idx === STATUSES.length - 1} onClick={e => { e.stopPropagation(); onMove(STATUSES[idx + 1].key); }} aria-label="Keyingi holat"><Icon name="right" size={14} /></button>
             </span>
           )}
         </div>

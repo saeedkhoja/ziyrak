@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from './App.jsx';
-import { api, STATUSES, STATUS, fmtTime, fmtPhone, leadFields, displayName, fmtSum } from './lib.js';
+import { api, STATUSES, STATUS, fmtTime, fmtPhone, leadFields, displayName, fmtSum, isSold } from './lib.js';
 import { Icon, StatusPill, Spinner } from './ui.jsx';
 
 const META_LABELS = {
@@ -118,13 +118,13 @@ export default function LeadDrawer({ id, onClose }) {
                 </div>
               )}
               {lead.order_address && (
-                <div className={'order-box' + (lead.status === 'sotildi' ? '' : ' old')}>
+                <div className={'order-box' + (isSold(lead.status) ? '' : ' old')}>
                   <Icon name="pin" size={16} />
                   <div>
                     {lead.sale_amount > 0 && <><b>Sotuv summasi</b><p className="order-sum">{fmtSum(lead.sale_amount)}</p></>}
                     <b>Buyurtma manzili</b><p>{lead.order_address}</p>
                   </div>
-                  {lead.status === 'sotildi' && <button className="link sm" onClick={() => changeStatus(lead, 'sotildi', () => load())}>O‘zgartirish</button>}
+                  {isSold(lead.status) && <button className="link sm" onClick={() => changeStatus(lead, lead.status, () => load())}>O‘zgartirish</button>}
                 </div>
               )}
             </div>

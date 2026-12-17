@@ -4,9 +4,13 @@ export const STATUSES = [
   { key: 'yangi', label: 'Yangi', color: '#2A78D6' },
   { key: 'boglanildi', label: 'Bog‘lanildi', color: '#C2410C' },
   { key: 'qayta_aloqa', label: 'Qayta aloqa', color: '#7C5CD6' },
-  { key: 'sotildi', label: 'Sotildi', color: '#1A9460' },
+  { key: 'sotildi', label: 'Sotildi', hint: 'Mahsulot mijozga chiqib ketyapti', color: '#0E7490' },
+  { key: 'muvaffaqiyatli', label: 'Muvaffaqiyatli sotuv', hint: 'Mijozga yetkazildi, sotuv bo‘ldi', color: '#1A9460' },
   { key: 'sotib_bolmaydi', label: 'Sotib bo‘lmaydi', color: '#9F1239' },
 ];
+// sotuv bo'lgan holatlar (summa va manzil bor)
+export const SOLD = ['sotildi', 'muvaffaqiyatli'];
+export const isSold = s => SOLD.includes(s);
 export const STATUS = Object.fromEntries(STATUSES.map((s, i) => [s.key, { ...s, i }]));
 
 const TOKEN_KEY = 'zr_crm_token';
@@ -77,6 +81,17 @@ export function fmtSumShort(n) {
   return fmtNum(n);
 }
 // kiritilgan matndan son: "1 250 000" → 1250000
+// himoyalangan faylni yuklab olish (token bilan)
+export async function download(path, query, fallbackName) {
+  const q = new URLSearchParams(Object.entries(query || {}).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+  const res = await fetch('/api' + path + ([...q].length ? '?' + q : ''), { headers: { Authorization: 'Bearer ' + getToken() } });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Yuklab bo‘lmadi');
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 export const parseSum = v => { const n = Number(String(v || '').replace(/\D/g, '')); return n > 0 ? n : 0; };
 
 /* ---------- dinamik forma maydonlari ----------

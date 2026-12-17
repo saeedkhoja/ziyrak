@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS leads (
   form              TEXT,               -- sahifadagi qaysi forma
   fields            TEXT NOT NULL DEFAULT '{}',  -- formadagi ixtiyoriy maydonlar (yosh, shahar ...)
   status            TEXT NOT NULL DEFAULT 'yangi'
-                    CHECK (status IN ('yangi','boglanildi','qayta_aloqa','sotildi','sotib_bolmaydi')),
+                    CHECK (status IN ('yangi','boglanildi','qayta_aloqa','sotildi','muvaffaqiyatli','sotib_bolmaydi')),
   assigned_to       INTEGER REFERENCES users(id) ON DELETE SET NULL,
   assigned_at       TEXT,
   callback_at       TEXT,
@@ -92,11 +92,45 @@ CREATE TABLE IF NOT EXISTS settings (
   if (!cols.has('fields')) db.exec("ALTER TABLE leads ADD COLUMN fields TEXT NOT NULL DEFAULT '{}'");
   if (!cols.has('order_address')) db.exec('ALTER TABLE leads ADD COLUMN order_address TEXT'); // sotilganda: buyurtma qayerga yuboriladi
   if (!cols.has('sale_amount')) db.exec('ALTER TABLE leads ADD COLUMN sale_amount INTEGER'); // sotildi: necha so'mga sotilgan
+  if (!cols.has('sold_at')) {   // sotuv bo'lgan vaqt (tushum shu sana bo'yicha)
+    db.exec('ALTER TABLE leads ADD COLUMN sold_at TEXT');
+    db.exec("UPDATE leads SET sold_at = status_at WHERE status = 'sotildi'");
+  }
+  if (!cols.has('delivered_at')) db.exec('ALTER TABLE leads ADD COLUMN delivered_at TEXT'); // muvaffaqiyatli: mijozga yetkazildi
   db.exec('CREATE INDEX IF NOT EXISTS leads_sold ON leads(status, status_at)');
   db.exec('CREATE INDEX IF NOT EXISTS leads_site ON leads(site, created_at)');
 }
 
-export const STATUSES = ['yangi', 'boglanildi', 'qayta_aloqa', 'sotildi', 'sotib_bolmaydi'];
+// Eski bazada holatlar CHECK'ida 'muvaffaqiyatli' yo'q — SQLite CHECK'ni o'zgartira olmaydi,
+// shuning uchun jadval qayta quriladi (rasmiy 12 qadamli usul; foreign_keys o'chiq turadi, aks holda
+// eski jadvalni o'chirish lead_events'ni ham o'chirib yuboradi).
+{
+  const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'leads'").get().sql;
+  if (!sql.includes("'muvaffaqiyatli'")) {
+    const newSql = sql.replace("'sotildi','sotib_bolmaydi'", "'sotildi','muvaffaqiyatli','sotib_bolmaydi'");
+    if (newSql === sql) throw new Error('leads jadvalidagi holatlar ro‘yxatini yangilab bo‘lmadi');
+    const indexes = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'leads' AND sql IS NOT NULL").all().map(r => r.sql);
+    const colList = db.prepare('PRAGMA table_info(leads)').all().map(c => `"${c.name}"`).join(', ');
+    db.exec('PRAGMA foreign_keys = OFF');
+    db.exec('BEGIN');
+    try {
+      db.exec(newSql.replace(/CREATE TABLE\s+(IF NOT EXISTS\s+)?"?leads"?/i, 'CREATE TABLE leads_new'));
+      db.exec(`INSERT INTO leads_new (${colList}) SELECT ${colList} FROM leads`);
+      db.exec('DROP TABLE leads');
+      db.exec('ALTER TABLE leads_new RENAME TO leads');
+      for (const i of indexes) db.exec(i);
+      const bad = db.prepare('PRAGMA foreign_key_check').all();
+      if (bad.length) throw new Error('foreign_key_check: ' + JSON.stringify(bad.slice(0, 3)));
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+    finally { db.exec('PRAGMA foreign_keys = ON'); }
+    console.log("Baza yangilandi: 'muvaffaqiyatli' holati qo'shildi");
+  }
+}
+
+export const STATUSES = ['yangi', 'boglanildi', 'qayta_aloqa', 'sotildi', 'muvaffaqiyatli', 'sotib_bolmaydi'];
+// sotuv bo'lgan holatlar: sotildi — mahsulot mijozga chiqib ketyapti, muvaffaqiyatli — yetkazildi, sotuv yakunlandi
+export const SOLD = ['sotildi', 'muvaffaqiyatli'];
 export const now = () => new Date().toISOString();
 
 export function getSetting(key, fallback = null) {
