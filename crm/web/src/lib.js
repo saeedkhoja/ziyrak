@@ -32,7 +32,7 @@ export async function api(path, { method = 'GET', body, query } = {}) {
     setToken(null);
     window.dispatchEvent(new Event('zr-logout'));
   }
-  if (!res.ok) throw new Error(data.error || 'Xatolik yuz berdi');
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Xatolik yuz berdi'), { data });
   return data;
 }
 

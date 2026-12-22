@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { db, STATUSES, SOLD, now, tx, addEvent, ensureAdmin, getSetting, setSetting } from './db.js';
 import { buildXlsx, S as XS } from './xlsx.js';
 import { normalizeIncoming, registerSiteFields, listSites, updateSite, createSite, getSiteByKey, cleanSiteKey, cleanKey } from './sites.js';
+import { normPhone, findByPhone, duplicateGroups, mergeDuplicates, addRepeatRequest } from './duplicates.js';
 import { signToken, publicUser, requireAuth, requireAdmin } from './auth.js';
 import { vapidPublicKey, saveSubscription, removeSubscription, pushToUser, pushToAdmins, startCallbackScheduler } from './push.js';
 
@@ -18,7 +19,7 @@ const OPEN = ['yangi', 'boglanildi', 'qayta_aloqa'];
 const STATUS_LABEL = { yangi: 'Yangi', boglanildi: 'Bog‘lanildi', qayta_aloqa: 'Qayta aloqa', sotildi: 'Sotildi', muvaffaqiyatli: 'Muvaffaqiyatli sotuv', sotib_bolmaydi: 'Sotib bo‘lmaydi' };
 const SOLD_SQL = `('sotildi','muvaffaqiyatli')`;
 
-class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+class HttpError extends Error { constructor(status, msg, extra) { super(msg); this.status = status; this.extra = extra; } }
 const bad = msg => { throw new HttpError(400, msg); };
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -34,11 +35,6 @@ function rateLimit(max, windowMs) {
   };
 }
 
-const normPhone = p => {
-  let d = String(p || '').replace(/\D/g, '');
-  if (d.length === 9) d = '998' + d;
-  return d.length >= 9 && d.length <= 15 ? '+' + d : null;
-};
 const cleanName = n => String(n || '').trim().replace(/\s+/g, ' ').slice(0, 80);
 const isoOrNull = v => { if (!v) return null; const d = new Date(v); return isNaN(d) ? null : d.toISOString(); };
 
@@ -51,6 +47,15 @@ const NO_NAME = 'Ismsiz';
 // sotuv summasi (so'm): "1 250 000" → 1250000
 const parseAmount = v => { const n = Math.round(Number(String(v ?? '').replace(/[\s,'’_]/g, ''))); return Number.isFinite(n) && n > 0 && n < 1e12 ? n : null; };
 const fmtSum = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' so‘m';
+
+// Bir raqam — bitta lead: bazada bor raqam qayta qo'shilmaydi
+function assertPhoneFree(phone, user, exceptId) {
+  const dup = findByPhone(phone, exceptId);
+  if (!dup) return;
+  // operator boshqa operatorning mijozi haqida ma'lumot ko'rmaydi
+  if (user.role !== 'admin' && dup.assigned_to !== user.id) throw new HttpError(409, 'Bu raqam bazada bor');
+  throw new HttpError(409, `Bu raqam bazada bor: ${dup.name || NO_NAME} (#${dup.id}), ${STATUS_LABEL[dup.status]}${dup.operator_name ? ', ' + dup.operator_name : ''}`, { lead_id: dup.id });
+}
 
 function loadLead(id, user) {
   const lead = db.prepare(`${LEAD_SELECT} WHERE l.id = ?`).get(id);
@@ -108,9 +113,16 @@ app.post('/api/public/leads', publicCors, rateLimit(20, 10 * 60_000),
     const meta = inc.meta;
     const source = meta.utm_source || (meta.fbclid ? 'facebook' : meta.gclid ? 'google' : meta.ttclid ? 'tiktok' : meta.brauzer || 'sayt');
 
+    let repeat = false;
     const leadId = tx(() => {
       const stamp = now();
       registerSiteFields(inc.site, Object.keys(inc.fields), inc.labels);
+      const existing = findByPhone(phone);
+      if (existing) {
+        repeat = true;
+        addRepeatRequest(existing, { name, fields: inc.fields, site: inc.site, form: inc.form, source });
+        return existing.id;
+      }
       const r = db.prepare('INSERT INTO leads(public_id, name, phone, site, form, fields, source, meta, created_at, status_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
         .run(meta.id || null, name, phone, inc.site, inc.form, JSON.stringify(inc.fields), source, JSON.stringify(meta), stamp, stamp, stamp);
       const id = Number(r.lastInsertRowid);
@@ -126,7 +138,7 @@ app.post('/api/public/leads', publicCors, rateLimit(20, 10 * 60_000),
     });
 
     const lead = db.prepare('SELECT assigned_to FROM leads WHERE id = ?').get(leadId);
-    const note = { title: `Yangi lead · ${inc.site.toUpperCase()}`, body: `${name || NO_NAME}, ${phone}`, url: `/?lead=${leadId}`, tag: `new-${leadId}` };
+    const note = { title: `${repeat ? 'Qayta ariza' : 'Yangi lead'} · ${inc.site.toUpperCase()}`, body: `${name || NO_NAME}, ${phone}`, url: `/?lead=${leadId}`, tag: `new-${leadId}` };
     if (lead.assigned_to) pushToUser(lead.assigned_to, note).catch(() => {});
     pushToAdmins(note).catch(() => {});
     res.status(201).json({ ok: true, id: leadId });
@@ -197,6 +209,20 @@ app.get('/api/board', (req, res) => {
   res.json({ items, later });
 });
 
+// Admin: takroriy raqamlar ro'yxati va ularni tozalash (/:id dan oldin turishi shart)
+app.get('/api/leads/duplicates', requireAdmin, (req, res) => {
+  const brief = l => ({ id: l.id, name: l.name, status: l.status, site: l.site, created_at: l.created_at, operator_name: l.operator_name });
+  const groups = duplicateGroups();
+  res.json({
+    groups: groups.map(g => ({ phone: g.phone, keep: brief(g.keep), remove: g.remove.map(brief), sales: g.sales.map(brief) })),
+    extra: groups.reduce((n, g) => n + g.remove.length, 0),
+  });
+});
+app.post('/api/leads/duplicates/merge', requireAdmin, (req, res) => {
+  if (!Array.isArray(req.body.phones) || !req.body.phones.length) bad('Raqam tanlanmagan');
+  res.json(mergeDuplicates(req.body.phones.map(String), req.user.id, STATUS_LABEL));
+});
+
 app.get('/api/leads/:id', (req, res) => {
   const lead = loadLead(+req.params.id, req.user);
   const events = db.prepare(`SELECT e.*, u.name AS user_name FROM lead_events e LEFT JOIN users u ON u.id = e.user_id
@@ -209,6 +235,7 @@ app.get('/api/leads/:id', (req, res) => {
 app.post('/api/leads', requireAdmin, (req, res) => {
   const name = cleanName(req.body.name), phone = normPhone(req.body.phone);
   if (!phone) bad('Telefon raqam noto‘g‘ri');
+  assertPhoneFree(phone, req.user);
   const site = cleanSiteKey(req.body.site) || 'qolda';
   const fields = cleanFields(req.body.fields);
   const opId = req.body.operator_id ? +req.body.operator_id : null;
@@ -231,6 +258,7 @@ app.patch('/api/leads/:id', (req, res) => {
   const name = req.body.name !== undefined ? cleanName(req.body.name) : lead.name;
   const phone = req.body.phone !== undefined ? normPhone(req.body.phone) : lead.phone;
   if (!phone) bad('Telefon raqam noto‘g‘ri');
+  if (phone !== lead.phone) assertPhoneFree(phone, req.user, lead.id);
   const fields = req.body.fields !== undefined ? cleanFields(req.body.fields) : lead.fields;
   db.prepare('UPDATE leads SET name = ?, phone = ?, fields = ?, updated_at = ? WHERE id = ?').run(name, phone, JSON.stringify(fields), now(), lead.id);
   const changes = [];
@@ -553,7 +581,7 @@ if (existsSync(DIST)) {
 
 app.use((err, req, res, next) => {
   if (!(err instanceof HttpError)) console.error(err);
-  res.status(err.status || 500).json({ error: err.status ? err.message : 'Serverda xato' });
+  res.status(err.status || 500).json({ error: err.status ? err.message : 'Serverda xato', ...err.extra });
 });
 
 const PORT = +process.env.PORT || 4000;

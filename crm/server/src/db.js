@@ -70,6 +70,16 @@ CREATE TABLE IF NOT EXISTS lead_events (
 CREATE INDEX IF NOT EXISTS events_lead ON lead_events(lead_id, at);
 CREATE INDEX IF NOT EXISTS events_at   ON lead_events(at);
 
+-- Takror deb birlashtirilgan leadlarning asl nusxasi (xato bo'lsa tiklash uchun)
+CREATE TABLE IF NOT EXISTS merged_leads (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  lead_id INTEGER NOT NULL,
+  into_id INTEGER NOT NULL,
+  data    TEXT NOT NULL,
+  user_id INTEGER,
+  at      TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS push_subs (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

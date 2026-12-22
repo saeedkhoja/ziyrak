@@ -12,6 +12,8 @@ export default function Leads() {
   const [sel, setSel] = useState(new Set());
   const [target, setTarget] = useState('');
   const [adding, setAdding] = useState(false);
+  const [dups, setDups] = useState(null);      // takroriy raqamlar
+  const [showDups, setShowDups] = useState(false);
   const mobile = useMobile();
   const [showF, setShowF] = useState(false);
   const nF = ['site', 'status', 'operator'].filter(k => f[k]).length;
@@ -21,6 +23,7 @@ export default function Leads() {
     return () => clearTimeout(t);
   }, [f, version, toast]);
   useEffect(() => setSel(new Set()), [f]);
+  useEffect(() => { api('/leads/duplicates').then(setDups).catch(() => {}); }, [version]);
 
   const set = (k, v) => setF(x => ({ ...x, [k]: v, page: k === 'page' ? v : 1 }));
   const open = id => { const s = new URLSearchParams(sp); s.set('lead', id); setSp(s); };
@@ -54,6 +57,9 @@ export default function Leads() {
       <header className="page-head">
         <h1>Leadlar {data && <span className="muted">{data.total}</span>}</h1>
         <div className="row head-actions">
+          {dups?.extra > 0 && <button className="btn ghost" onClick={() => setShowDups(true)} title="Bir xil raqamli leadlarni birlashtirish">
+            <Icon name="copy" size={16} />Takrorlar<span className="badge">{dups.extra}</span>
+          </button>}
           <button className="btn ghost" onClick={exportCsv} title="Excel’da ochiladigan CSV fayl"><Icon name="download" size={16} />Excel</button>
           <button className="btn ghost" onClick={distribute} title="Tanlanganlarni, hech narsa tanlanmagan bo‘lsa barcha taqsimlanmagan leadlarni operatorlarga teng bo‘ladi">
             <Icon name="split" size={16} />{mobile ? 'Teng bo‘lish' : sel.size ? `Tanlanganlarni teng bo‘lish (${sel.size})` : 'Taqsimlanmaganlarni teng bo‘lish'}
@@ -168,20 +174,64 @@ export default function Leads() {
         </div>
       )}
       {mobile && !sel.size && <button className="fab" onClick={() => setAdding(true)} aria-label="Lead qo‘shish"><Icon name="plus" size={24} /></button>}
-      {adding && <AddLead onClose={() => setAdding(false)} />}
+      {adding && <AddLead onClose={() => setAdding(false)} onOpen={id => { setAdding(false); open(id); }} />}
+      {showDups && dups && <Duplicates data={dups} onClose={() => setShowDups(false)} />}
     </div>
   );
 }
 
-function AddLead({ onClose }) {
+/* Takroriy raqamlar: nima qolishi va nima birlashtirilishi oldindan ko'rsatiladi */
+function Duplicates({ data, onClose }) {
+  const { bump, toast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const { groups, extra } = data;
+  const merge = async list => {
+    const n = list.reduce((a, g) => a + g.remove.length, 0);
+    if (!confirm(`${n} ta takroriy lead asosiy leadga birlashtirilib, ro‘yxatdan o‘chiriladi. Davom etasizmi?`)) return;
+    setBusy(true);
+    try {
+      const r = await api('/leads/duplicates/merge', { method: 'POST', body: { phones: list.map(g => g.phone) } });
+      toast(`${r.removed} ta takroriy lead tozalandi`);
+      bump();
+      if (list.length === groups.length) onClose();
+    } catch (e) { toast(e.message, { type: 'err' }); }
+    setBusy(false);
+  };
+  const row = (l, tag) => (
+    <div key={l.id} className={'dup-row' + (tag === 'Birlashadi' ? ' off' : '')}>
+      <span className="dup-tag">{tag}</span>
+      <b>{displayName(l)}</b><StatusPill status={l.status} small />
+      <span className="muted sm">#{l.id} · {fmtTime(l.created_at)}{l.operator_name ? ` · ${l.operator_name}` : ''}</span>
+    </div>
+  );
+  return (
+    <Modal wide title={`Takroriy raqamlar: ${groups.length} ta`} onClose={onClose}
+      footer={<><button className="btn ghost" onClick={onClose}>Yopish</button><button className="btn" disabled={busy || !groups.length} onClick={() => merge(groups)}>Hammasini tozalash ({extra})</button></>}>
+      <p className="muted sm">Har bir raqamdan bitta lead qoladi. Takrorlarning tarixi va izohlari unga ko‘chadi. Sotuvlar o‘chirilmaydi.</p>
+      {!groups.length && <Empty>Takroriy raqam yo‘q</Empty>}
+      {groups.map(g => (
+        <div key={g.phone} className="dup-group">
+          <div className="dup-head"><b>{fmtPhone(g.phone)}</b><button className="btn ghost sm" disabled={busy} onClick={() => merge([g])}>Tozalash</button></div>
+          {row(g.keep, 'Qoladi')}
+          {g.sales.map(l => row(l, 'Qoladi'))}
+          {g.remove.map(l => row(l, 'Birlashadi'))}
+        </div>
+      ))}
+    </Modal>
+  );
+}
+
+function AddLead({ onClose, onOpen }) {
   const { operators, bump, toast, sites } = useApp();
   const [v, setV] = useState({ name: '', phone: '+998 ', operator_id: '', source: '', note: '', site: 'qolda', fields: {} });
   const siteFields = (sites[v.site]?.fields || []).filter(x => !x.hidden);
   const [err, setErr] = useState('');
+  const [dupId, setDupId] = useState(null);
   const submit = async e => {
     e?.preventDefault();
+    setErr(''); setDupId(null);
     try { await api('/leads', { method: 'POST', body: v }); bump(); toast('Lead qo‘shildi'); onClose(); }
-    catch (e) { setErr(e.message); }
+    catch (e) { setErr(e.message); setDupId(e.data?.lead_id || null); }
   };
   const ch = k => e => setV(x => ({ ...x, [k]: e.target.value }));
   return (
@@ -207,7 +257,7 @@ function AddLead({ onClose }) {
         </select>
         <label className="lbl">Manba</label><input className="input" placeholder="Masalan: qo‘ng‘iroq, Instagram direct" value={v.source} onChange={ch('source')} />
         <label className="lbl">Izoh</label><textarea className="input" rows={2} value={v.note} onChange={ch('note')} />
-        {err && <p className="err">{err}</p>}
+        {err && <p className="err">{err}{dupId && <> <button type="button" className="link sm" onClick={() => onOpen(dupId)}>Leadni ochish</button></>}</p>}
         <button hidden />
       </form>
     </Modal>

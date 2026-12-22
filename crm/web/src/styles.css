@@ -523,3 +523,10 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
 .addr-cell { max-width: 320px; white-space: normal; font-size: 13px; }
 .sale-list .sl-main span .dot { margin-right: 5px; }
 @media (max-width: 760px) { .box-head .btn { width: 100%; justify-content: center; } }
+
+/* Takroriy raqamlar oynasi */
+.dup-group { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 12px; display: flex; flex-direction: column; gap: 6px; }
+.dup-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dup-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; }
+.dup-tag { min-width: 74px; font-size: 12px; font-weight: 700; color: #1A9460; }
+.dup-row.off .dup-tag { color: var(--bad); }

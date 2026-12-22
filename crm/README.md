@@ -28,6 +28,14 @@ Login turi foydalanuvchi turiga mos kelmasa kirish rad etiladi.
 - **Sotib bo'lmaydi:** sabab tanlanadi (ixtiyoriy).
 - Har bir o'zgarish tarixga yoziladi: kim, qachon, nimadan nimaga, qanday izoh bilan.
 
+## Takroriy raqamlar
+
+Bitta telefon raqam — bitta lead.
+
+- **Qo'lda qo'shish / raqamni tahrirlash:** raqam bazada bo'lsa rad etiladi va mavjud lead ko'rsatiladi.
+- **Landingdan qayta ariza:** yangi lead ochilmaydi. Mavjud lead tarixiga "Mijoz qayta ariza qoldirdi" deb yoziladi, operator va adminga push boradi. Holat o'zgarmaydi.
+- **Eski takrorlarni tozalash:** Leadlar → **Takrorlar** (takror bo'lsagina ko'rinadi). Sotuvga eng yaqin lead qoladi, qolganlarining tarixi va izohlari unga ko'chadi. Sotuvlar (Sotildi / Muvaffaqiyatli) hech qachon o'chirilmaydi. O'chirilganlarning asl nusxasi `merged_leads` jadvalida saqlanadi.
+
 ## Kompyuterda ishga tushirish
 
 Node.js 22.13 yoki undan yangi kerak.
