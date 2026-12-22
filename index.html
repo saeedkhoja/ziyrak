@@ -552,7 +552,7 @@ footer a{color:#fff;font-weight:800}
       <h3 id="sheetTitle">Buyurtma berish</h3>
       <p class="why2">Ism va raqamingizni qoldiring — operatorimiz qo‘ng‘iroq qiladi.</p>
       <label class="field" id="fName"><span>Ism familiya</span><input name="ism" type="text" autocomplete="name" placeholder="Masalan: Dilnoza Karimova" maxlength="60"><em>Ism familiyangizni yozing</em></label>
-      <label class="field" id="fPhone"><span>Telefon raqam</span><input name="telefon" type="tel" inputmode="numeric" autocomplete="tel" placeholder="+998 (__) ___-__-__"><em>Raqamni to‘liq yozing</em></label>
+      <label class="field" id="fPhone"><span>Telefon raqam</span><input name="telefon" type="tel" inputmode="numeric" autocomplete="tel" placeholder="+998 (__) ___-__-__"><em>Raqamni +998 00 000 00 00 ko‘rinishida yozing</em></label>
       <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
       <button class="btn pulse" type="submit" id="sendBtn">Yuborish<svg class="i"><use href="#arrow"/></svg></button>
       <p class="hint"><svg class="i" style="width:15px;height:15px"><use href="#shield"/></svg>Ma’lumotlaringiz uchinchi shaxslarga berilmaydi</p>
@@ -720,18 +720,7 @@ new IntersectionObserver(([e]) => $('#bar').classList.toggle('show', !e.isInters
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('open')) close(); });
 
   /* telefon: +998 (90) 123-45-67 */
-  const fmt = v => {
-    let d = v.replace(/\D/g, '');
-    if ('998'.startsWith(d)) d = '998';
-    else if (!d.startsWith('998')) d = '998' + d;
-    d = d.slice(0, 12);
-    const p = d.slice(3); let o = '+998';
-    if (p.length) o += ' (' + p.slice(0, 2);
-    if (p.length > 2) o += ') ' + p.slice(2, 5);
-    if (p.length > 5) o += '-' + p.slice(5, 7);
-    if (p.length > 7) o += '-' + p.slice(7, 9);
-    return o;
-  };
+  const fmt = v => ZiyrakLead.fmtPhone(v); // umumiy: lead.js
   phoneIn.addEventListener('focus', () => { if (!phoneIn.value) phoneIn.value = '+998 ('; });
   phoneIn.addEventListener('input', () => { phoneIn.value = fmt(phoneIn.value); $('#fPhone').classList.remove('bad'); });
   phoneIn.addEventListener('blur', () => { if (phoneIn.value.replace(/\D/g, '').length <= 3) phoneIn.value = ''; });
@@ -741,7 +730,7 @@ new IntersectionObserver(([e]) => $('#bar').classList.toggle('show', !e.isInters
     e.preventDefault();
     if (form.company.value) return;
     const ism = nameIn.value.trim().replace(/\s+/g, ' '), digits = phoneIn.value.replace(/\D/g, '');
-    const badName = ism.length < 2, badPhone = digits.length !== 12;
+    const badName = ism.length < 2, badPhone = !ZiyrakLead.validPhone(phoneIn.value);
     $('#fName').classList.toggle('bad', badName); $('#fPhone').classList.toggle('bad', badPhone);
     if (badName) return nameIn.focus();
     if (badPhone) return phoneIn.focus();

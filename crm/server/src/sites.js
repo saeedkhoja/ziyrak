@@ -1,5 +1,5 @@
 // Saytlar (landing versiyalari) va dinamik forma maydonlari
-import { db } from './db.js';
+import { db, FOREIGN_SQL } from './db.js';
 
 // Ism va telefon uchun formalarda uchraydigan nomlar
 const NAME_KEYS = ['name', 'ism', 'ism_familiya', 'fio', 'full_name', 'fullname', 'first_name'];
@@ -60,7 +60,7 @@ const parseSite = s => s && ({ ...s, fields: JSON.parse(s.fields || '[]') });
 export const getSiteByKey = key => parseSite(db.prepare('SELECT * FROM sites WHERE key = ?').get(key));
 
 export function listSites() {
-  return db.prepare(`SELECT s.*, (SELECT COUNT(*) FROM leads l WHERE l.site = s.key) AS lead_count,
+  return db.prepare(`SELECT s.*, (SELECT COUNT(*) FROM leads l WHERE l.site = s.key AND NOT ${FOREIGN_SQL}) AS lead_count,
                             (SELECT MAX(created_at) FROM leads l WHERE l.site = s.key) AS last_lead_at
                      FROM sites s ORDER BY s.key`).all().map(parseSite);
 }

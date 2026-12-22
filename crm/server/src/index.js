@@ -2,7 +2,7 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { db, STATUSES, SOLD, now, tx, addEvent, ensureAdmin, getSetting, setSetting } from './db.js';
+import { db, STATUSES, SOLD, FOREIGN_SQL, isForeignPhone, now, tx, addEvent, ensureAdmin, getSetting, setSetting } from './db.js';
 import { buildXlsx, S as XS } from './xlsx.js';
 import { normalizeIncoming, registerSiteFields, listSites, updateSite, createSite, getSiteByKey, cleanSiteKey, cleanKey } from './sites.js';
 import { normPhone, findByPhone, duplicateGroups, mergeDuplicates, addRepeatRequest } from './duplicates.js';
@@ -61,12 +61,14 @@ function loadLead(id, user) {
   const lead = db.prepare(`${LEAD_SELECT} WHERE l.id = ?`).get(id);
   if (!lead) throw new HttpError(404, 'Lead topilmadi');
   if (user.role !== 'admin' && lead.assigned_to !== user.id) throw new HttpError(403, 'Bu lead sizga biriktirilmagan');
+  // operatorlar faqat +998 raqamlar bilan ishlaydi (yakunlangan sotuvlar bundan mustasno)
+  if (user.role !== 'admin' && isForeignPhone(lead.phone) && !SOLD.includes(lead.status)) throw new HttpError(403, 'Boshqa davlat raqami — faqat admin ko‘radi');
   return rowToLead(lead);
 }
 
 // Eng kam ochiq leadi bor faol operator
 function leastLoadedOperators(onlyIds) {
-  let ops = db.prepare(`SELECT u.id, u.name, (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ('yangi','boglanildi','qayta_aloqa')) AS load
+  let ops = db.prepare(`SELECT u.id, u.name, (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ('yangi','boglanildi','qayta_aloqa') AND NOT ${FOREIGN_SQL}) AS load
                         FROM users u WHERE u.role = 'operator' AND u.active = 1 ORDER BY u.id`).all();
   if (onlyIds?.length) ops = ops.filter(o => onlyIds.includes(o.id));
   return ops;
@@ -74,14 +76,18 @@ function leastLoadedOperators(onlyIds) {
 
 function assignLeads(ids, operatorId, byUser) {
   const stamp = now();
+  let count = 0;
   for (const id of ids) {
-    const l = db.prepare('SELECT id, assigned_to FROM leads WHERE id = ?').get(id);
-    if (!l || l.assigned_to === operatorId) continue;
+    const l = db.prepare(`SELECT id, assigned_to, ${FOREIGN_SQL} AS xorijiy FROM leads l WHERE id = ?`).get(id);
+    if (!l || (operatorId && l.xorijiy)) continue; // boshqa davlat raqami operatorga berilmaydi
+    count++;
+    if (l.assigned_to === operatorId) continue;
     db.prepare('UPDATE leads SET assigned_to = ?, assigned_at = ?, updated_at = ? WHERE id = ?')
       .run(operatorId, operatorId ? stamp : null, stamp, id);
     const op = operatorId ? db.prepare('SELECT name FROM users WHERE id = ?').get(operatorId) : null;
     addEvent(id, byUser, 'assigned', { text: op ? op.name : 'Biriktirish olib tashlandi' });
   }
+  return count;
 }
 
 /* ================= OMMAVIY API: landingdan lead qabul qilish ================= */
@@ -127,7 +133,7 @@ app.post('/api/public/leads', publicCors, rateLimit(20, 10 * 60_000),
         .run(meta.id || null, name, phone, inc.site, inc.form, JSON.stringify(inc.fields), source, JSON.stringify(meta), stamp, stamp, stamp);
       const id = Number(r.lastInsertRowid);
       addEvent(id, null, 'created', { to: 'yangi', text: `${inc.site.toUpperCase()}${inc.form ? ' · ' + inc.form : ''}${meta.qayerdan_bosildi ? ' · ' + meta.qayerdan_bosildi : ''}` });
-      if (getSetting('auto_assign', false)) {
+      if (getSetting('auto_assign', false) && !isForeignPhone(phone)) {
         const ops = leastLoadedOperators();
         if (ops.length) {
           ops.sort((a, b) => a.load - b.load || a.id - b.id);
@@ -137,6 +143,8 @@ app.post('/api/public/leads', publicCors, rateLimit(20, 10 * 60_000),
       return id;
     });
 
+    // boshqa davlat raqami — operatorga berilmaydi va push yuborilmaydi, alohida ustunda turadi
+    if (isForeignPhone(phone)) return res.status(201).json({ ok: true, id: leadId });
     const lead = db.prepare('SELECT assigned_to FROM leads WHERE id = ?').get(leadId);
     const note = { title: `${repeat ? 'Qayta ariza' : 'Yangi lead'} · ${inc.site.toUpperCase()}`, body: `${name || NO_NAME}, ${phone}`, url: `/?lead=${leadId}`, tag: `new-${leadId}` };
     if (lead.assigned_to) pushToUser(lead.assigned_to, note).catch(() => {});
@@ -176,9 +184,10 @@ app.get('/api/leads', (req, res) => {
   const { status, operator, q, from, to, site } = req.query;
   const page = Math.max(1, +req.query.page || 1), limit = Math.min(200, Math.max(1, +req.query.limit || 50));
   const where = [], args = [];
-  if (req.user.role !== 'admin') { where.push('l.assigned_to = ?'); args.push(req.user.id); }
+  if (req.user.role !== 'admin') { where.push(`l.assigned_to = ? AND NOT ${FOREIGN_SQL}`); args.push(req.user.id); }
   else if (operator === 'none') where.push('l.assigned_to IS NULL');
   else if (operator) { where.push('l.assigned_to = ?'); args.push(+operator); }
+  where.push(status === 'xorijiy' ? FOREIGN_SQL : `NOT ${FOREIGN_SQL}`);
   if (status && STATUSES.includes(status)) { where.push('l.status = ?'); args.push(status); }
   if (site) { where.push('l.site = ?'); args.push(String(site)); }
   if (q) { where.push('(l.name LIKE ? OR l.phone LIKE ? OR l.public_id LIKE ? OR l.fields LIKE ?)'); const s = `%${String(q).trim()}%`; args.push(s, s.replace(/[\s()+-]/g, ''), s, s); }
@@ -199,14 +208,16 @@ app.get('/api/board', (req, res) => {
   else if (req.query.operator === 'none') where.push('l.assigned_to IS NULL');
   else if (req.query.operator) { where.push('l.assigned_to = ?'); args.push(+req.query.operator); }
   const scope = where.length ? where.join(' AND ') + ' AND ' : '';
-  const items = db.prepare(`${LEAD_SELECT} WHERE ${scope} (
+  const items = db.prepare(`${LEAD_SELECT} WHERE ${scope} NOT ${FOREIGN_SQL} AND (
       l.status IN ('yangi','boglanildi')
       OR (l.status = 'qayta_aloqa' AND (l.callback_at IS NULL OR l.callback_at < ?))
       OR l.status = 'sotildi'   -- mijozga chiqib ketyapti: yetkazilguncha har kuni ko'rinib turadi
       OR (l.status IN ('muvaffaqiyatli','sotib_bolmaydi') AND l.status_at >= ? AND l.status_at < ?)
     ) ORDER BY l.status_at DESC, l.id DESC`).all(...args, to, from, to).map(rowToLead);
-  const later = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE ${scope} l.status = 'qayta_aloqa' AND l.callback_at >= ?`).get(...args, to).n;
-  res.json({ items, later });
+  const later = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE ${scope} NOT ${FOREIGN_SQL} AND l.status = 'qayta_aloqa' AND l.callback_at >= ?`).get(...args, to).n;
+  // boshqa davlat raqamlari: sanadan qat'i nazar hammasi, faqat adminga
+  const foreign = req.user.role !== 'admin' ? [] : db.prepare(`${LEAD_SELECT} WHERE ${scope} ${FOREIGN_SQL} ORDER BY l.created_at DESC`).all(...args).map(rowToLead);
+  res.json({ items: [...items, ...foreign], later });
 });
 
 // Admin: takroriy raqamlar ro'yxati va ularni tozalash (/:id dan oldin turishi shart)
@@ -249,7 +260,7 @@ app.post('/api/leads', requireAdmin, (req, res) => {
     if (opId) assignLeads([id], opId, req.user.id);
     return id;
   });
-  if (opId) pushToUser(opId, { title: 'Sizga yangi lead', body: `${name || NO_NAME}, ${phone}`, url: `/?lead=${id}` }).catch(() => {});
+  if (opId && !isForeignPhone(phone)) pushToUser(opId, { title: 'Sizga yangi lead', body: `${name || NO_NAME}, ${phone}`, url: `/?lead=${id}` }).catch(() => {});
   res.status(201).json(loadLead(id, req.user));
 });
 
@@ -258,6 +269,7 @@ app.patch('/api/leads/:id', (req, res) => {
   const name = req.body.name !== undefined ? cleanName(req.body.name) : lead.name;
   const phone = req.body.phone !== undefined ? normPhone(req.body.phone) : lead.phone;
   if (!phone) bad('Telefon raqam noto‘g‘ri');
+  if (phone !== lead.phone && req.user.role !== 'admin' && isForeignPhone(phone)) bad('Raqamni +998 00 000 00 00 ko‘rinishida yozing');
   if (phone !== lead.phone) assertPhoneFree(phone, req.user, lead.id);
   const fields = req.body.fields !== undefined ? cleanFields(req.body.fields) : lead.fields;
   db.prepare('UPDATE leads SET name = ?, phone = ?, fields = ?, updated_at = ? WHERE id = ?').run(name, phone, JSON.stringify(fields), now(), lead.id);
@@ -330,15 +342,18 @@ app.post('/api/leads/assign', requireAdmin, (req, res) => {
     const op = db.prepare("SELECT * FROM users WHERE id = ? AND role = 'operator'").get(opId);
     if (!op) bad('Operator topilmadi');
   }
-  tx(() => assignLeads(ids, opId, req.user.id));
-  if (opId) pushToUser(opId, { title: 'Sizga yangi leadlar', body: `${ids.length} ta lead biriktirildi`, url: '/' }).catch(() => {});
-  res.json({ ok: true, count: ids.length });
+  const count = tx(() => assignLeads(ids, opId, req.user.id));
+  if (opId && !count) bad('Boshqa davlat raqami operatorga biriktirilmaydi');
+  if (opId) pushToUser(opId, { title: 'Sizga yangi leadlar', body: `${count} ta lead biriktirildi`, url: '/' }).catch(() => {});
+  res.json({ ok: true, count });
 });
 
 // Admin: leadlarni operatorlarga teng bo'lib berish (eng kam yuklangan operatorga birinchi)
 app.post('/api/leads/distribute', requireAdmin, (req, res) => {
   let ids = (req.body.ids || []).map(Number).filter(Boolean);
-  if (!ids.length) ids = db.prepare("SELECT id FROM leads WHERE assigned_to IS NULL AND status IN ('yangi','boglanildi','qayta_aloqa') ORDER BY created_at").all().map(r => r.id);
+  if (!ids.length) ids = db.prepare(`SELECT id FROM leads l WHERE assigned_to IS NULL AND status IN ('yangi','boglanildi','qayta_aloqa') AND NOT ${FOREIGN_SQL} ORDER BY created_at`).all().map(r => r.id);
+  const local = db.prepare(`SELECT 1 FROM leads l WHERE id = ? AND NOT ${FOREIGN_SQL}`);
+  ids = ids.filter(id => local.get(id));
   const ops = leastLoadedOperators((req.body.operator_ids || []).map(Number));
   if (!ops.length) bad('Faol operator yo‘q');
   if (!ids.length) return res.json({ ok: true, result: [] });
@@ -360,8 +375,8 @@ app.post('/api/leads/distribute', requireAdmin, (req, res) => {
 
 /* ---------- Qayta aloqa eslatmalari ---------- */
 app.get('/api/reminders', (req, res) => {
-  const items = db.prepare(`SELECT id, name, phone, callback_at, callback_note, callback_notified FROM leads
-                            WHERE assigned_to = ? AND status = 'qayta_aloqa' AND callback_at IS NOT NULL
+  const items = db.prepare(`SELECT id, name, phone, callback_at, callback_note, callback_notified FROM leads l
+                            WHERE NOT ${FOREIGN_SQL} AND assigned_to = ? AND status = 'qayta_aloqa' AND callback_at IS NOT NULL
                             ORDER BY callback_at LIMIT 100`).all(req.user.id);
   res.json({ items, now: now() });
 });
@@ -369,8 +384,8 @@ app.get('/api/reminders', (req, res) => {
 /* ---------- Foydalanuvchilar (admin) ---------- */
 app.get('/api/users', requireAdmin, (req, res) => {
   const users = db.prepare(`SELECT u.id, u.login, u.name, u.role, u.active, u.created_at,
-      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ('yangi','boglanildi','qayta_aloqa')) AS open_leads,
-      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id) AS total_leads,
+      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ('yangi','boglanildi','qayta_aloqa') AND NOT ${FOREIGN_SQL}) AS open_leads,
+      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND NOT ${FOREIGN_SQL}) AS total_leads,
       (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ${SOLD_SQL}) AS sold,
       (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ${SOLD_SQL}) AS revenue
     FROM users u ORDER BY u.role, u.name`).all();
@@ -417,7 +432,7 @@ app.get('/api/stats', (req, res) => {
   const mine = req.user.role !== 'admin';
   // operator — faqat o'zi; admin — hammasi yoki tanlangan operator
   const opId = mine ? req.user.id : (req.query.operator ? +req.query.operator : null);
-  const scope = opId ? 'AND l.assigned_to = ' + Number(opId) : '';
+  const scope = `AND NOT ${FOREIGN_SQL}` + (opId ? ' AND l.assigned_to = ' + Number(opId) : '');
   const byStatus = Object.fromEntries(STATUSES.map(s => [s, 0]));
   for (const r of db.prepare(`SELECT status, COUNT(*) AS n FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY status`).all(from, to)) byStatus[r.status] = r.n;
   const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
@@ -431,7 +446,7 @@ app.get('/api/stats', (req, res) => {
   const transit = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue FROM leads l WHERE l.status = 'sotildi' ${scope}`).get();
   const deliveredList = db.prepare(`SELECT l.id, l.name, l.phone, l.sale_amount, l.order_address, l.delivered_at, u.name AS operator_name
     FROM leads l LEFT JOIN users u ON u.id = l.assigned_to WHERE ${DONE} ${scope} ORDER BY l.delivered_at DESC LIMIT 20`).all(from, to);
-  const unassigned = mine ? 0 : db.prepare("SELECT COUNT(*) AS n FROM leads WHERE assigned_to IS NULL AND status IN ('yangi','boglanildi','qayta_aloqa')").get().n;
+  const unassigned = mine ? 0 : db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE assigned_to IS NULL AND status IN ('yangi','boglanildi','qayta_aloqa') AND NOT ${FOREIGN_SQL}`).get().n;
   const overdue = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE status = 'qayta_aloqa' AND callback_at < ? ${scope}`).get(now()).n;
 
   const operators = opId ? [] : db.prepare(`SELECT u.id, u.name, u.active,
@@ -441,7 +456,7 @@ app.get('/api/stats', (req, res) => {
       (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND ${SALE}) AS sales,
       (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND ${SALE}) AS revenue,
       (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND ${DONE}) AS delivered
-    FROM users u LEFT JOIN leads l ON l.assigned_to = u.id AND l.created_at >= ? AND l.created_at < ?
+    FROM users u LEFT JOIN leads l ON l.assigned_to = u.id AND NOT ${FOREIGN_SQL} AND l.created_at >= ? AND l.created_at < ?
     WHERE u.role = 'operator' GROUP BY u.id ORDER BY revenue DESC, total DESC`).all(from, to, from, to, from, to, from, to);
 
   const sources = db.prepare(`SELECT COALESCE(source,'—') AS source, COUNT(*) AS total, SUM(status IN ${SOLD_SQL}) AS sold, COALESCE(SUM(CASE WHEN status IN ${SOLD_SQL} THEN sale_amount END), 0) AS revenue
@@ -499,7 +514,8 @@ app.delete('/api/sites/:id', requireAdmin, (req, res) => {
 app.get('/api/export/leads', requireAdmin, (req, res) => {
   const where = [], args = [];
   if (req.query.site) { where.push('l.site = ?'); args.push(String(req.query.site)); }
-  if (req.query.status) { where.push('l.status = ?'); args.push(String(req.query.status)); }
+  where.push(req.query.status === 'xorijiy' ? FOREIGN_SQL : `NOT ${FOREIGN_SQL}`);
+  if (STATUSES.includes(req.query.status)) { where.push('l.status = ?'); args.push(req.query.status); }
   const rows = db.prepare(`${LEAD_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY l.created_at DESC`).all(...args).map(rowToLead);
   const labelOf = {};
   for (const s of listSites()) for (const f of s.fields) labelOf[f.key] ??= f.label;

@@ -1,6 +1,6 @@
 // Web Push: qayta aloqa vaqti kelganda operator telefoniga/kompyuteriga bildirishnoma
 import * as webpush from 'web-push';
-import { db, getSetting, setSetting, now } from './db.js';
+import { db, getSetting, setSetting, now, FOREIGN_SQL } from './db.js';
 
 let keys = getSetting('vapid');
 if (!keys) { keys = webpush.generateVAPIDKeys(); setSetting('vapid', keys); }
@@ -42,8 +42,8 @@ export async function pushToAdmins(payload) {
 // Har 20 soniyada: vaqti kelgan "qayta aloqa"larni tekshiradi
 export function startCallbackScheduler() {
   const tick = async () => {
-    const due = db.prepare(`SELECT id, name, phone, callback_note, callback_at, assigned_to FROM leads
-                            WHERE status = 'qayta_aloqa' AND callback_notified = 0
+    const due = db.prepare(`SELECT id, name, phone, callback_note, callback_at, assigned_to FROM leads l
+                            WHERE NOT ${FOREIGN_SQL} AND status = 'qayta_aloqa' AND callback_notified = 0
                               AND callback_at IS NOT NULL AND callback_at <= ? AND assigned_to IS NOT NULL`).all(now());
     for (const l of due) {
       db.prepare('UPDATE leads SET callback_notified = 1 WHERE id = ?').run(l.id);

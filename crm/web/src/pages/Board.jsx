@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, STATUSES, STATUS, dayRange, addDays, startOfDay, fmtDate, dayLabel, fmtTime, fmtPhone, ago, leadFields, displayName, fmtSum, fmtSumShort, isSold } from '../lib.js';
-import { Icon, Empty, Spinner, useMobile } from '../ui.jsx';
+import { api, STATUSES, STATUS, FOREIGN, isForeign, dayRange, addDays, startOfDay, fmtDate, dayLabel, fmtTime, fmtPhone, ago, leadFields, displayName, fmtSum, fmtSumShort, isSold } from '../lib.js';
+import { Icon, StatusPill, Empty, Spinner, useMobile } from '../ui.jsx';
 
 export default function Board() {
   const { user, version, changeStatus, operators } = useApp();
@@ -34,8 +34,16 @@ export default function Board() {
     const list = (data?.items || []).filter(l => !term || displayName(l).toLowerCase().includes(term) || (digits && l.phone.includes(digits)) || Object.values(l.fields || {}).some(v => String(v).toLowerCase().includes(term)));
     // har ustunda oxirgi o'tgan lead eng tepada (holatga o'tgan vaqti bo'yicha, yangidan eskiga)
     const byMoved = (a, b) => (b.status_at || '').localeCompare(a.status_at || '') || b.id - a.id;
-    return Object.fromEntries(STATUSES.map(s => [s.key, list.filter(l => l.status === s.key).sort(byMoved)]));
+    const local = list.filter(l => !isForeign(l));
+    return {
+      ...Object.fromEntries(STATUSES.map(s => [s.key, local.filter(l => l.status === s.key).sort(byMoved)])),
+      [FOREIGN.key]: list.filter(isForeign).sort(byMoved),
+    };
   }, [data, q]);
+
+  // boshqa davlat raqamlarini faqat admin ko'radi
+  const columns = admin ? [...STATUSES, FOREIGN] : STATUSES;
+  const cur = columns.find(s => s.key === tab) || STATUSES[0]; // telefonda ochiq turgan ustun
 
   const isToday = +day === +startOfDay(new Date());
   // shu kuni bo'lgan sotuvlar (sotildi + muvaffaqiyatli, sotuv sanasi bo'yicha)
@@ -83,13 +91,13 @@ export default function Board() {
       {!data ? <Spinner /> : mobile ? (
         <div className="mboard">
           <div className="tabs" role="tablist">
-            {STATUSES.map(s => (
-              <button key={s.key} role="tab" aria-selected={tab === s.key} className={'tab' + (tab === s.key ? ' on' : '')} style={{ '--c': s.color }} onClick={() => setTab(s.key)}>
+            {columns.map(s => (
+              <button key={s.key} role="tab" aria-selected={cur.key === s.key} className={'tab' + (cur.key === s.key ? ' on' : '')} style={{ '--c': s.color }} onClick={() => setTab(s.key)}>
                 {s.label}<span>{cols[s.key].length}</span>
               </button>
             ))}
           </div>
-          {STATUS[tab].hint && <p className="col-hint m" style={{ '--c': STATUS[tab].color }}>{STATUS[tab].hint}</p>}
+          {cur.hint && <p className="col-hint m" style={{ '--c': cur.color }}>{cur.hint}</p>}
           {hint && (
             <p className="swipe-hint">
               <span>Kartani <b>o‘ngga</b> suring — keyingi holat, <b>chapga</b> — oldingi. Uzoqroq sursangiz bir nechta holat o‘tadi.</span>
@@ -97,14 +105,14 @@ export default function Board() {
             </p>
           )}
           <div className="mlist">
-            {cols[tab].map(l => <LeadCard key={l.id} lead={l} admin={admin} onOpen={() => open(l.id)} onMove={to => move(l, to)} />)}
-            {!cols[tab].length && <Empty>{tab === 'yangi' ? 'Yangi lead yo‘q' : 'Bu holatda lead yo‘q'}</Empty>}
-            {tab === 'qayta_aloqa' && data.later > 0 && <p className="muted center">+{data.later} ta qayta aloqa keyingi kunlarga belgilangan</p>}
+            {cols[cur.key].map(l => <LeadCard key={l.id} lead={l} admin={admin} onOpen={() => open(l.id)} onMove={to => move(l, to)} />)}
+            {!cols[cur.key].length && <Empty>{cur.key === 'yangi' ? 'Yangi lead yo‘q' : cur === FOREIGN ? 'Boshqa davlat raqami yo‘q' : 'Bu holatda lead yo‘q'}</Empty>}
+            {cur.key === 'qayta_aloqa' && data.later > 0 && <p className="muted center">+{data.later} ta qayta aloqa keyingi kunlarga belgilangan</p>}
           </div>
         </div>
       ) : (
         <div className="kanban">
-          {STATUSES.map(s => <Column key={s.key} s={s} items={cols[s.key]} admin={admin} later={s.key === 'qayta_aloqa' ? data.later : 0} onOpen={open} onMove={move} />)}
+          {columns.map(s => <Column key={s.key} s={s} items={cols[s.key]} admin={admin} later={s.key === 'qayta_aloqa' ? data.later : 0} onOpen={open} onMove={move} />)}
         </div>
       )}
     </div>
@@ -113,11 +121,13 @@ export default function Board() {
 
 function Column({ s, items, admin, later, onOpen, onMove }) {
   const [over, setOver] = useState(false);
+  const locked = s === FOREIGN; // raqamga qarab o'zi to'ladi — qo'lda tashlab bo'lmaydi
   return (
     <section className={'col' + (over ? ' over' : '')} style={{ '--c': s.color }}
-      onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOver(true); }}
+      onDragOver={e => { if (locked) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOver(true); }}
       onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }}
       onDrop={e => {
+        if (locked) return;
         e.preventDefault(); setOver(false);
         try { const lead = JSON.parse(e.dataTransfer.getData('application/json')); if (lead.status !== s.key) onMove(lead, s.key); } catch { /* boshqa narsa tashlandi */ }
       }}>
@@ -125,7 +135,7 @@ function Column({ s, items, admin, later, onOpen, onMove }) {
       {s.hint && <p className="col-hint">{s.hint}</p>}
       <div className="col-body">
         {items.map(l => <LeadCard key={l.id} lead={l} admin={admin} desktop onOpen={() => onOpen(l.id)} onMove={to => onMove(l, to)} />)}
-        {!items.length && <div className="col-empty">Bu yerga sudrang</div>}
+        {!items.length && <div className="col-empty">{locked ? 'Bunday raqam yo‘q' : 'Bu yerga sudrang'}</div>}
         {later > 0 && <p className="muted center sm">+{later} ta keyingi kunlarga</p>}
       </div>
     </section>
@@ -203,6 +213,7 @@ function LeadCard({ lead, admin, desktop, onOpen, onMove }) {
           {lead.source && <span className="src">{lead.source}</span>}
         </div>
         <a className="lc-phone" href={`tel:${lead.phone}`} onClick={e => e.stopPropagation()}><Icon name="phone" size={14} />{fmtPhone(lead.phone)}</a>
+        {isForeign(lead) && <div><StatusPill status={lead.status} small /></div>}
         {extra.length > 0 && <div className="lc-fields">{extra.map(f => <span key={f.key}><i>{f.label}:</i> {f.value}</span>)}</div>}
         {lead.status === 'qayta_aloqa' && lead.callback_at && (
           <div className={'lc-cb' + (overdue ? ' late' : '')}><Icon name="clock" size={14} />{fmtTime(lead.callback_at)}{overdue && ' · vaqti o‘tdi'}</div>

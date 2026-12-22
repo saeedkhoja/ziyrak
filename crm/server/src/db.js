@@ -141,6 +141,10 @@ CREATE TABLE IF NOT EXISTS settings (
 export const STATUSES = ['yangi', 'boglanildi', 'qayta_aloqa', 'sotildi', 'muvaffaqiyatli', 'sotib_bolmaydi'];
 // sotuv bo'lgan holatlar: sotildi — mahsulot mijozga chiqib ketyapti, muvaffaqiyatli — yetkazildi, sotuv yakunlandi
 export const SOLD = ['sotildi', 'muvaffaqiyatli'];
+// Boshqa davlat raqami (+998 va 9 ta raqam ko'rinishida emas): alohida kanban ustunida turadi, ro'yxat va hisobotlarga kirmaydi.
+// Sotuv bo'lsa odatdagi ustunga o'tadi — tushum va kuryer ro'yxatidan tushib qolmasin. (leads jadvali "l" bo'lishi kerak)
+export const FOREIGN_SQL = "(l.phone NOT GLOB '+998[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND l.status NOT IN ('sotildi','muvaffaqiyatli'))";
+export const isForeignPhone = p => !/^\+998\d{9}$/.test(p);
 export const now = () => new Date().toISOString();
 
 export function getSetting(key, fallback = null) {

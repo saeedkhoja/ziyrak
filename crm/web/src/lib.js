@@ -11,6 +11,9 @@ export const STATUSES = [
 // sotuv bo'lgan holatlar (summa va manzil bor)
 export const SOLD = ['sotildi', 'muvaffaqiyatli'];
 export const isSold = s => SOLD.includes(s);
+// Holat emas, alohida ustun: +998 00 000 00 00 ko'rinishida bo'lmagan raqamlar (server: FOREIGN_SQL)
+export const FOREIGN = { key: 'xorijiy', label: 'Boshqa davlat raqami', hint: '+998 00 000 00 00 dan boshqa raqamlar', color: '#64748B' };
+export const isForeign = l => !/^\+998\d{9}$/.test(l.phone) && !isSold(l.status);
 export const STATUS = Object.fromEntries(STATUSES.map((s, i) => [s.key, { ...s, i }]));
 
 const TOKEN_KEY = 'zr_crm_token';

@@ -76,17 +76,27 @@
   }
 
   /* ---------- telefon maskasi ---------- */
+  /* "+" bilan boshlangan chet el raqami o'zgartirilmaydi (oldiga +998 qo'shilsa soxta raqam chiqadi).
+     Ortiqcha raqamlar kesilmaydi — validPhone xato beradi, mijoz o'zi tuzatadi. */
   function fmtPhone(v) {
+    v = v.trim();
     var d = v.replace(/\D/g, '');
+    if (v === '+') return v;
+    if (v.charAt(0) === '+' && '998'.indexOf(d.slice(0, 3)) !== 0) return '+' + d.slice(0, 15);
+    if (d.length === 15 && d.indexOf('998998') === 0) d = d.slice(3); // "+998 (" ustiga to'liq raqam qo'yilgan
     if ('998'.indexOf(d) === 0) d = '998';
     else if (d.indexOf('998') !== 0) d = '998' + d;
-    d = d.slice(0, 12);
+    d = d.slice(0, 15);
     var p = d.slice(3), o = '+998';
     if (p.length) o += ' (' + p.slice(0, 2);
     if (p.length > 2) o += ') ' + p.slice(2, 5);
     if (p.length > 5) o += '-' + p.slice(5, 7);
-    if (p.length > 7) o += '-' + p.slice(7, 9);
+    if (p.length > 7) o += '-' + p.slice(7);
     return o;
+  }
+  function validPhone(v) {
+    var d = v.replace(/\D/g, '');
+    return d.indexOf('998') === 0 ? d.length === 12 : v.trim().charAt(0) === '+' && d.length >= 10 && d.length <= 15;
   }
   function maskPhone(inp) {
     if (inp._zrMask) return; inp._zrMask = true;
@@ -125,7 +135,7 @@
       e.preventDefault();
       if (form.company && form.company.value) return; // bot
       var tel = form.querySelector('input[type="tel"]');
-      if (tel && tel.value.replace(/\D/g, '').length !== 12) tel.setCustomValidity('Telefon raqamni to‘liq yozing');
+      if (tel && !validPhone(tel.value)) tel.setCustomValidity('Raqamni +998 00 000 00 00 ko‘rinishida yozing');
       if (!form.checkValidity()) {
         var bad = form.querySelector(':invalid');
         form.classList.add('was-validated');
@@ -152,5 +162,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
-  window.ZiyrakLead = { send: send, attach: attach, fmtPhone: fmtPhone, maskPhone: maskPhone };
+  window.ZiyrakLead = { send: send, attach: attach, fmtPhone: fmtPhone, validPhone: validPhone, maskPhone: maskPhone };
 })();

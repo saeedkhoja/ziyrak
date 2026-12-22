@@ -28,6 +28,10 @@ Login turi foydalanuvchi turiga mos kelmasa kirish rad etiladi.
 - **Sotib bo'lmaydi:** sabab tanlanadi (ixtiyoriy).
 - Har bir o'zgarish tarixga yoziladi: kim, qachon, nimadan nimaga, qanday izoh bilan.
 
+## Boshqa davlat raqamlari
+
+CRM faqat `+998 00 000 00 00` yoki `00 000 00 00` (o'zi +998 qo'shiladi) ko'rinishidagi raqamlar bilan ishlaydi. Qolgan raqamlar o'chirilmaydi: Kanban'dagi **Boshqa davlat raqami** ustunida turadi (Leadlar sahifasida ham shu nomli filtr bor). Boshqa ustunlar, umumiy ro'yxat va statistikaga kirmaydi, push yuborilmaydi. Bu leadlarni **faqat admin ko'radi**: operatorga biriktirib bo'lmaydi, oldin biriktirilgan bo'lsa ham operatordan yashiriladi. Raqam +998 ga tuzatilsa yoki lead sotuvga o'tsa, o'zi odatdagi ustunga qaytadi.
+
 ## Takroriy raqamlar
 
 Bitta telefon raqam — bitta lead.

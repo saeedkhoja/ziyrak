@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, getToken, STATUSES, STATUS, fmtTime, fmtPhone, leadFields, displayName, fmtSum, isSold } from '../lib.js';
+import { api, getToken, STATUSES, FOREIGN, STATUS, fmtTime, fmtPhone, leadFields, displayName, fmtSum, isSold } from '../lib.js';
 import { Icon, Modal, StatusPill, Spinner, Empty, useMobile } from '../ui.jsx';
 
 export default function Leads() {
@@ -32,7 +32,7 @@ export default function Leads() {
 
   const assign = async () => {
     if (!sel.size) return;
-    try { await api('/leads/assign', { method: 'POST', body: { ids: [...sel], operator_id: target === 'none' ? null : +target } }); toast(`${sel.size} ta lead biriktirildi`); setSel(new Set()); bump(); }
+    try { const r = await api('/leads/assign', { method: 'POST', body: { ids: [...sel], operator_id: target === 'none' ? null : +target } }); toast(`${r.count} ta lead biriktirildi`); setSel(new Set()); bump(); }
     catch (e) { toast(e.message, { type: 'err' }); }
   };
   const distribute = async () => {
@@ -81,7 +81,7 @@ export default function Leads() {
         </select>
         <select className="input sm" value={f.status} onChange={e => set('status', e.target.value)} aria-label="Holat">
           <option value="">Barcha holatlar</option>
-          {STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+          {[...STATUSES, FOREIGN].map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
         <select className="input sm" value={f.operator} onChange={e => set('operator', e.target.value)} aria-label="Operator">
           <option value="">Barcha operatorlar</option>
