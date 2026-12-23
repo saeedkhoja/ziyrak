@@ -24,7 +24,7 @@ window.ZIYRAK = {
   // true  — "Buyurtma berish" ism va telefonni so'raydi → lead CRM ga tushadi → mijoz kanalga obuna bo'lishga undaladi
   // false — tugma to'g'ridan-to'g'ri yuqoridagi Telegram username'ga olib boradi
   // Eslatma: crmManzili (yoki arizaManzili) bo'sh bo'lsa, forma baribir ochilmaydi — leadlar yo'qolmasin deb.
-  arizaFormasi: false,
+  arizaFormasi: true,
 
   // Ariza yuborilgandan keyin mijoz obuna bo'ladigan Telegram KANAL havolasi
   telegramKanal: 'https://t.me/ziyrak_soat',
