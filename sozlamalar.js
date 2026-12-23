@@ -41,7 +41,7 @@ window.ZIYRAK = {
   arizaManzili: '',
 
   // Instagram/Facebook reklama pikseli ID si (ixtiyoriy)
-  fbPixel: '',
+  fbPixel: '4719026554984083',
 
   // Galereya suratlari (assets papkasida), tartib bilan
   suratlar: ['assets/mahsulot-1.webp', 'assets/mahsulot-2.webp', 'assets/mahsulot-3.webp'],
