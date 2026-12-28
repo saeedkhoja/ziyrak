@@ -27,7 +27,6 @@ export default function Dashboard() {
     return () => { stop = true; clearInterval(t); };
   }, [range, op, version, toast]);
 
-  const sold = s ? (s.byStatus.sotildi || 0) + (s.byStatus.muvaffaqiyatli || 0) : 0;
   const [dl, setDl] = useState(false);
   const downloadDelivered = async () => {
     setDl(true);
@@ -62,23 +61,20 @@ export default function Dashboard() {
       {!s ? <Spinner /> : <>
         {!admin && <Ranking list={s.ranking} meId={user.id} self />}
         <div className="tiles">
-          <div className="tile money" title={fmtSum(s.sales.revenue)}>
-            <span>Jami sotuv</span><b>{fmtSumShort(s.sales.revenue)}<small>so‘m</small></b>
-            <em>{s.sales.count} ta sotuv{s.sales.no_amount > 0 ? ` · ${s.sales.no_amount} tasida summa yo‘q` : ''}</em>
-          </div>
           <div className="tile success" title={fmtSum(s.delivered.revenue)}>
             <span>Muvaffaqiyatli sotuv</span><b>{fmtSumShort(s.delivered.revenue)}<small>so‘m</small></b>
             <em>{s.delivered.count} ta yetkazildi</em>
           </div>
           <div className="tile transit" title={fmtSum(s.plain.revenue)}>
-            <span>Oddiy sotuv (hali yetkazilmagan)</span><b>{fmtSumShort(s.plain.revenue)}<small>so‘m</small></b>
-            <em>{s.plain.count} ta sotildi, yo‘lda</em>
+            <span>Oddiy sotuv (Sotildi, yo‘lda)</span><b>{fmtSumShort(s.plain.revenue)}<small>so‘m</small></b>
+            <em>{s.plain.count} ta sotildi</em>
           </div>
           <div className="tile" title={fmtSum(s.sales.count ? s.sales.revenue / s.sales.count : 0)}>
             <span>O‘rtacha chek</span><b>{fmtSumShort(s.sales.count ? s.sales.revenue / s.sales.count : 0)}<small>so‘m</small></b>
-            <em>bir sotuvga</em>
+            <em>bir sotuvga{s.sales.no_amount > 0 ? ` · ${s.sales.no_amount} ta sotuvda summa yo‘q` : ''}</em>
           </div>
-          <div className="tile"><span>Jami leadlar</span><b>{s.total}</b><em>sotildi {sold} · konversiya {pct(sold, s.total)}%</em></div>
+          <div className="tile"><span>Kelgan leadlar</span><b>{s.total}</b><em>shu davrda kelgan</em></div>
+          <div className="tile"><span>Konversiya</span><b>{pct(s.leads_sold, s.total)}%</b><em>kelgan {s.total} ta leaddan {s.leads_sold} tasi sotuvga aylandi</em></div>
           {admin && !op ? (
             <div className={'tile' + (s.unassigned ? ' warn' : '')}>
               <span>Taqsimlanmagan</span><b>{s.unassigned}</b>
@@ -88,7 +84,13 @@ export default function Dashboard() {
             <div className={'tile' + (s.overdue ? ' bad' : '')}><span>Muddati o‘tgan qayta aloqa</span><b>{s.overdue}</b></div>
           )}
         </div>
-        <p className="muted sm" style={{ margin: '-8px 0 14px' }}>Muvaffaqiyatli sotuv — yetkazilgan kun bo‘yicha, oddiy sotuv — sotilgan kun bo‘yicha. Oddiy sotuv yetkazilgach muvaffaqiyatliga o‘tadi, shuning uchun har bir sotuv bir marta sanaladi. Leadlar — kelgan kun bo‘yicha.</p>
+        <p className="muted sm" style={{ margin: '-8px 0 14px' }}>Sonlar shu davrdagi kanban ustunlari bilan bir xil: muvaffaqiyatli — yetkazilgan kun bo‘yicha, oddiy sotuv — sotilgan kun bo‘yicha. Oddiy sotuv yetkazilgach muvaffaqiyatliga o‘tadi.</p>
+        {s.noSeller.length > 0 && (
+          <div className="no-seller">
+            <p><b>{s.noSeller.length} ta sotuvning sotuvchisi belgilanmagan.</b> Ular hech bir operator kanbanida ko‘rinmaydi. Leadni ochib, “Sotuvchi”ni tanlang:</p>
+            <div className="chips">{s.noSeller.map(x => <button key={x.id} className="chip" onClick={() => open(x.id)}>#{x.id} {displayName(x)} · {STATUS[x.status].label}</button>)}</div>
+          </div>
+        )}
 
         {admin && <Ranking list={s.ranking} meId={+op} />}
 
@@ -148,7 +150,8 @@ export default function Dashboard() {
 
         <section className="card-box">
           <h3>Holatlar bo‘yicha</h3>
-          <StatusBar byStatus={s.byStatus} total={s.total} />
+          <p className="muted sm">Shu davrda kanban ustunlarida turgan leadlar.</p>
+          <StatusBar byStatus={s.byStatus} total={Object.values(s.byStatus).reduce((a, b) => a + b, 0)} />
         </section>
 
         {admin && !op && s.operators.length > 0 && (
@@ -156,14 +159,13 @@ export default function Dashboard() {
             <h3>Operatorlar bo‘yicha sotuvlar</h3>
             <div className="table-wrap">
               <table className="tbl">
-                <thead><tr><th>Operator</th><th className="num">Muvaffaqiyatli</th><th className="num">Summa</th><th className="num">Oddiy</th><th className="num">Summa</th><th className="num">Jami</th><th className="num">Jami summa</th></tr></thead>
+                <thead><tr><th>Operator</th><th className="num">Muvaffaqiyatli</th><th className="num">Summa</th><th className="num">Oddiy</th><th className="num">Summa</th></tr></thead>
                 <tbody>
                   {withoutSeller(s).map(o => (
                     <tr key={o.id} className={o.active ? '' : 'dim'}>
                       <td>{o.name}</td>
                       <td className="num">{o.done}</td><td className="num"><b>{fmtNum(o.done_sum)}</b></td>
                       <td className="num">{o.plain}</td><td className="num">{fmtNum(o.plain_sum)}</td>
-                      <td className="num">{o.sales}</td><td className="num"><b>{fmtNum(o.revenue)}</b></td>
                     </tr>
                   ))}
                 </tbody>
@@ -171,7 +173,6 @@ export default function Dashboard() {
                   <td>Jami</td>
                   <td className="num">{s.delivered.count}</td><td className="num">{fmtNum(s.delivered.revenue)}</td>
                   <td className="num">{s.plain.count}</td><td className="num">{fmtNum(s.plain.revenue)}</td>
-                  <td className="num">{s.sales.count}</td><td className="num">{fmtNum(s.sales.revenue)}</td>
                 </tr></tfoot>
               </table>
             </div>
@@ -180,16 +181,16 @@ export default function Dashboard() {
 
         <div className={admin && !op ? 'grid2' : ''}>
           {admin && !op && <section className="card-box">
-            <h3>Operatorlar</h3>
+            <h3>Operatorlar kanbani</h3>
             <div className="table-wrap">
               <table className="tbl">
-                <thead><tr><th>Operator</th><th className="num">Jami</th>{STATUSES.map(x => <th key={x.key} className="num" title={x.label}><i className="dot" style={{ '--c': x.color }} />{x.label}</th>)}<th className="num">Konv.</th></tr></thead>
+                <thead><tr><th>Operator</th><th className="num">Kelgan lead</th>{STATUSES.map(x => <th key={x.key} className="num" title={x.label}><i className="dot" style={{ '--c': x.color }} />{x.label}</th>)}<th className="num">Konv.</th></tr></thead>
                 <tbody>
                   {s.operators.map(o => (
                     <tr key={o.id} className={o.active ? '' : 'dim'}>
                       <td>{o.name}</td><td className="num">{o.total || 0}</td>
                       {STATUSES.map(x => <td key={x.key} className="num">{o[x.key] || 0}</td>)}
-                      <td className="num"><b>{pct((o.sotildi || 0) + (o.muvaffaqiyatli || 0), o.total)}%</b></td>
+                      <td className="num"><b>{pct(o.leads_sold, o.total)}%</b></td>
                     </tr>
                   ))}
                   {!s.operators.length && <tr><td colSpan={STATUSES.length + 3} className="muted">Operator yo‘q — <Link to="/operators">qo‘shing</Link></td></tr>}
@@ -199,13 +200,13 @@ export default function Dashboard() {
           </section>}
           <section className="card-box">
             <h3>Manbalar</h3>
-            <table className="tbl">
-              <thead><tr><th>Manba</th><th className="num">Lead</th><th className="num">Sotildi</th><th className="num">Konv.</th><th className="num">Tushum</th></tr></thead>
+            <div className="table-wrap"><table className="tbl">
+              <thead><tr><th>Manba</th><th className="num">Lead</th><th className="num">Konv.</th><th className="num">Muvaffaqiyatli</th><th className="num">Oddiy</th></tr></thead>
               <tbody>
-                {s.sources.map(x => <tr key={x.source}><td>{x.source}</td><td className="num">{x.total}</td><td className="num">{x.sold}</td><td className="num">{pct(x.sold, x.total)}%</td><td className="num">{fmtSumShort(x.revenue)}</td></tr>)}
+                {s.sources.map(x => <tr key={x.key}><td>{x.key}</td><td className="num">{x.total}</td><td className="num">{pct(x.leads_sold, x.total)}%</td><td className="num" title={fmtSum(x.done_sum)}>{x.done}</td><td className="num" title={fmtSum(x.plain_sum)}>{x.plain}</td></tr>)}
                 {!s.sources.length && <tr><td colSpan={5} className="muted">Ma’lumot yo‘q</td></tr>}
               </tbody>
-            </table>
+            </table></div>
           </section>
         </div>
 
@@ -215,12 +216,12 @@ export default function Dashboard() {
             <p className="muted sm" style={{ marginBottom: 10 }}>Qaysi dizayn ko‘proq lead va sotuv olib kelayotganini solishtiring.</p>
             <div className="table-wrap">
               <table className="tbl">
-                <thead><tr><th>Sayt</th><th className="num">Lead</th><th className="num">Sotildi</th><th className="num">Sotib bo‘lmaydi</th><th className="num">Konversiya</th><th className="num">Tushum</th></tr></thead>
+                <thead><tr><th>Sayt</th><th className="num">Lead</th><th className="num">Konversiya</th><th className="num">Muvaffaqiyatli</th><th className="num">Summa</th><th className="num">Oddiy</th><th className="num">Summa</th><th className="num">Sotib bo‘lmaydi</th></tr></thead>
                 <tbody>
                   {s.sites.map(x => (
-                    <tr key={x.site}>
-                      <td>{admin ? <Link to={`/leads?site=${x.site}`}><span className="src site">{String(x.site).toUpperCase()}</span></Link> : <span className="src site">{String(x.site).toUpperCase()}</span>} {x.name && x.name !== String(x.site).toUpperCase() ? x.name : ''}</td>
-                      <td className="num">{x.total}</td><td className="num">{x.sold}</td><td className="num">{x.lost}</td><td className="num"><b>{pct(x.sold, x.total)}%</b></td><td className="num">{fmtSumShort(x.revenue)}</td>
+                    <tr key={x.key}>
+                      <td>{admin ? <Link to={`/leads?site=${x.key}`}><span className="src site">{String(x.key).toUpperCase()}</span></Link> : <span className="src site">{String(x.key).toUpperCase()}</span>} {x.name && x.name !== String(x.key).toUpperCase() ? x.name : ''}</td>
+                      <td className="num">{x.total}</td><td className="num"><b>{pct(x.leads_sold, x.total)}%</b></td><td className="num">{x.done}</td><td className="num">{fmtSumShort(x.done_sum)}</td><td className="num">{x.plain}</td><td className="num">{fmtSumShort(x.plain_sum)}</td><td className="num">{x.lost}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -291,7 +292,7 @@ function DailyBars({ daily, value = 'total', money = false }) {
           );
         })}
       </svg>
-      {tip && <div className="tip" style={{ left: `${(tip.x / W) * 100}%` }}><b>{tip.d.day.slice(8)}.{tip.d.day.slice(5, 7)}</b> {money ? `${fmtSum(tip.d.revenue)} · ${tip.d.count} ta sotuv` : `${tip.d.total} ta lead · ${tip.d.sold} sotildi`}</div>}
+      {tip && <div className="tip" style={{ left: `${(tip.x / W) * 100}%` }}><b>{tip.d.day.slice(8)}.{tip.d.day.slice(5, 7)}</b> {money ? `Muvaffaqiyatli: ${tip.d.done} ta, ${fmtSum(tip.d.done_sum)} · Oddiy: ${tip.d.plain} ta, ${fmtSum(tip.d.plain_sum)}` : `${tip.d.total} ta lead · shulardan ${tip.d.sold} tasi sotuvga aylandi`}</div>}
     </div>
   );
 }

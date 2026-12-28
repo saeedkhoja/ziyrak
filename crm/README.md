@@ -23,6 +23,7 @@ Login turi foydalanuvchi turiga mos kelmasa kirish rad etiladi.
 
 - **Sotuv sotgan operatorda qoladi.** Sotilgan lead ommaviy biriktirish va "teng bo'lish"da boshqa operatorga o'tmaydi. Sotuvchini faqat admin lead oynasida ("Sotuvchi") ataylab almashtiradi.
 - **Muvaffaqiyatli sotuv** yetkazilgan kuni, **oddiy sotuv** (hali yo'lda) sotilgan kuni bo'yicha sanaladi. Yetkazilgach oddiydan muvaffaqiyatliga o'tadi, shuning uchun har bir sotuv bir marta hisoblanadi.
+- **Hisobotlar kanban bilan bir xil:** Dashboard, reyting, operatorlar, manba va sayt jadvallaridagi "Oddiy" va "Muvaffaqiyatli" sonlari shu davrdagi kanban ustunlariga teng (server: `BOARD_SQL`). Ikki xil sotuv bitta songa qo'shilmaydi. Sotuvchisi belgilanmagan sotuvlar Dashboard'da alohida ogohlantirish bilan chiqadi.
 - Dashboard'da istalgan sanadan sanagacha tanlanadi, ikkala kun ham kiradi.
 
 ## Lead holatlari

@@ -74,7 +74,7 @@ export default function Ranking({ list, meId, self }) {
                 <span><i className="done" />Muvaffaqiyatli: <b>{o.done} ta</b> · {fmtSum(o.done_sum)}</span>
                 <span><i className="plain" />Oddiy: <b>{o.plain} ta</b> · {fmtSum(o.plain_sum)}</span>
               </div>
-              <span className="muted sm">Jami {o.sales} ta · {fmtSum(o.revenue)} · konversiya {pct(o.leads_sold, o.leads)}%</span>
+              <span className="muted sm">Konversiya {pct(o.leads_sold, o.leads)}%</span>
             </div>
           </li>
         ))}

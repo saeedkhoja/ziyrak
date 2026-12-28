@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, pct, fmtSumShort } from '../lib.js';
+import { api, pct } from '../lib.js';
 import { Icon, Modal, Spinner } from '../ui.jsx';
 import Ranking from '../Ranking.jsx';
 import { useRange } from '../useRange.jsx';
@@ -47,8 +47,9 @@ export default function Operators() {
                   <div className="op-stats">
                     <span><b>{u.open_leads}</b> ochiq</span>
                     <span><b>{u.total_leads}</b> jami</span>
-                    <span><b>{u.sold}</b> sotildi ({pct(u.sold, u.total_leads)}%)</span>
-                    {u.revenue > 0 && <span><b>{fmtSumShort(u.revenue)}</b> so‘m</span>}
+                    <span><b>{u.done}</b> muvaffaqiyatli</span>
+                    <span><b>{u.plain}</b> oddiy sotuv</span>
+                    <span><b>{pct(u.done + u.plain, u.total_leads)}%</b> konversiya</span>
                   </div>
                 )}
               </div>

@@ -21,6 +21,14 @@ const STATUS_LABEL = { yangi: 'Yangi', boglanildi: 'Bog‘lanildi', qayta_aloqa:
 const SOLD_SQL = `('sotildi','muvaffaqiyatli')`;
 // Sotuv qaysi kunning kassasiga tegishli: yo'lda — sotilgan kuni, yetkazilgan — yetkazilgan kuni (kanban va dashboard uchun bitta qoida)
 const SALE_AT = `(CASE l.status WHEN 'muvaffaqiyatli' THEN COALESCE(l.delivered_at, l.sold_at, l.status_at) ELSE COALESCE(l.sold_at, l.status_at) END)`;
+// Tanlangan davrda kanbanda ko'rinadigan leadlar. Hisobotlar ham aynan shu shartdan sanaladi — sonlar kanban ustunlari bilan bir xil chiqadi.
+const BOARD_SQL = `NOT ${FOREIGN_SQL} AND (
+      l.status IN ('yangi','boglanildi')
+      OR (l.status = 'qayta_aloqa' AND (l.callback_at IS NULL OR l.callback_at < ?))
+      OR (l.status IN ${SOLD_SQL} AND ${SALE_AT} >= ? AND ${SALE_AT} < ?)
+      OR (l.status = 'sotib_bolmaydi' AND l.status_at >= ? AND l.status_at < ?)
+    )`;
+const boardArgs = (from, to) => [to, from, to, from, to];
 
 class HttpError extends Error { constructor(status, msg, extra) { super(msg); this.status = status; this.extra = extra; } }
 const bad = msg => { throw new HttpError(400, msg); };
@@ -215,12 +223,7 @@ app.get('/api/board', (req, res) => {
   else if (req.query.operator === 'none') where.push('l.assigned_to IS NULL');
   else if (req.query.operator) { where.push('l.assigned_to = ?'); args.push(+req.query.operator); }
   const scope = where.length ? where.join(' AND ') + ' AND ' : '';
-  const items = db.prepare(`${LEAD_SELECT} WHERE ${scope} NOT ${FOREIGN_SQL} AND (
-      l.status IN ('yangi','boglanildi')
-      OR (l.status = 'qayta_aloqa' AND (l.callback_at IS NULL OR l.callback_at < ?))
-      OR (l.status IN ${SOLD_SQL} AND ${SALE_AT} >= ? AND ${SALE_AT} < ?)
-      OR (l.status = 'sotib_bolmaydi' AND l.status_at >= ? AND l.status_at < ?)
-    ) ORDER BY l.status_at DESC, l.id DESC`).all(...args, to, from, to, from, to).map(rowToLead);
+  const items = db.prepare(`${LEAD_SELECT} WHERE ${scope} ${BOARD_SQL} ORDER BY l.status_at DESC, l.id DESC`).all(...args, ...boardArgs(from, to)).map(rowToLead);
   const later = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE ${scope} NOT ${FOREIGN_SQL} AND l.status = 'qayta_aloqa' AND l.callback_at >= ?`).get(...args, to).n;
   // oldingi kunlarda sotilib, hali yetkazilmaganlar — esdan chiqmasin deb soni va eng eski kuni
   const undelivered = db.prepare(`SELECT COUNT(*) AS count, MIN(${SALE_AT}) AS oldest FROM leads l WHERE ${scope} l.status = 'sotildi' AND ${SALE_AT} < ?`).get(...args, from);
@@ -398,7 +401,8 @@ app.get('/api/users', requireAdmin, (req, res) => {
   const users = db.prepare(`SELECT u.id, u.login, u.name, u.role, u.active, u.created_at,
       (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ('yangi','boglanildi','qayta_aloqa') AND NOT ${FOREIGN_SQL}) AS open_leads,
       (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND NOT ${FOREIGN_SQL}) AS total_leads,
-      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ${SOLD_SQL}) AS sold,
+      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status = 'sotildi') AS plain,
+      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND l.status = 'muvaffaqiyatli') AS done,
       (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND l.status IN ${SOLD_SQL}) AS revenue
     FROM users u ORDER BY u.role, u.name`).all();
   res.json(users.map(u => ({ ...u, active: !!u.active })));
@@ -445,9 +449,12 @@ app.get('/api/stats', (req, res) => {
   // operator — faqat o'zi; admin — hammasi yoki tanlangan operator
   const opId = mine ? req.user.id : (req.query.operator ? +req.query.operator : null);
   const scope = `AND NOT ${FOREIGN_SQL}` + (opId ? ' AND l.assigned_to = ' + Number(opId) : '');
-  const byStatus = Object.fromEntries(STATUSES.map(s => [s, 0]));
-  for (const r of db.prepare(`SELECT status, COUNT(*) AS n FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY status`).all(from, to)) byStatus[r.status] = r.n;
-  const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
+  const zero = Object.fromEntries(STATUSES.map(s => [s, 0]));
+  // holatlar — kanban ustunlari bilan bir xil
+  const byStatus = { ...zero };
+  for (const r of db.prepare(`SELECT l.status, COUNT(*) AS n FROM leads l WHERE ${BOARD_SQL} ${scope} GROUP BY l.status`).all(...boardArgs(from, to))) byStatus[r.status] = r.n;
+  // shu davrda kelgan leadlar va ulardan nechtasi sotuvga aylangani (faqat konversiya uchun)
+  const { total, leads_sold } = db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(l.status IN ${SOLD_SQL}), 0) AS leads_sold FROM leads l WHERE l.created_at >= ? AND l.created_at < ? ${scope}`).get(from, to);
   // Har bir sotuv faqat bir marta sanaladi: yetkazilgan bo'lsa — yetkazilgan kuni "muvaffaqiyatli", yo'lda bo'lsa — sotilgan kuni "oddiy".
   // Shunda oddiy + muvaffaqiyatli = jami, oylik hisobida sotuv ikki oyga tushmaydi.
   const SALE = `l.status IN ${SOLD_SQL} AND ${SALE_AT} >= ? AND ${SALE_AT} < ?`;
@@ -466,36 +473,50 @@ app.get('/api/stats', (req, res) => {
   const unassigned = mine ? 0 : db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE assigned_to IS NULL AND status IN ('yangi','boglanildi','qayta_aloqa') AND NOT ${FOREIGN_SQL}`).get().n;
   const overdue = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE status = 'qayta_aloqa' AND callback_at < ? ${scope}`).get(now()).n;
 
-  const opStats = db.prepare(`SELECT u.id, u.name, u.active,
-      SUM(l.id IS NOT NULL) AS total,
-      SUM(l.status = 'yangi') AS yangi, SUM(l.status = 'boglanildi') AS boglanildi, SUM(l.status = 'qayta_aloqa') AS qayta_aloqa,
-      SUM(l.status = 'sotildi') AS sotildi, SUM(l.status = 'muvaffaqiyatli') AS muvaffaqiyatli, SUM(l.status = 'sotib_bolmaydi') AS sotib_bolmaydi,
-      COALESCE(SUM(l.status IN ${SOLD_SQL}), 0) AS leads_sold
+  const boardBy = new Map();
+  for (const r of db.prepare(`SELECT l.assigned_to AS id, l.status, COUNT(*) AS n FROM leads l WHERE ${BOARD_SQL} GROUP BY l.assigned_to, l.status`).all(...boardArgs(from, to))) {
+    if (!boardBy.has(r.id)) boardBy.set(r.id, { ...zero });
+    boardBy.get(r.id)[r.status] = r.n;
+  }
+  const opStats = db.prepare(`SELECT u.id, u.name, u.active, COUNT(l.id) AS total, COALESCE(SUM(l.status IN ${SOLD_SQL}), 0) AS leads_sold
     FROM users u LEFT JOIN leads l ON l.assigned_to = u.id AND NOT ${FOREIGN_SQL} AND l.created_at >= ? AND l.created_at < ?
     WHERE u.role = 'operator' GROUP BY u.id ORDER BY u.name`).all(from, to)
-    .map(o => ({ ...o, ...salesOf(o.id) })).sort((a, b) => b.revenue - a.revenue || b.sales - a.sales);
+    .map(o => ({ ...o, ...(boardBy.get(o.id) || zero), ...salesOf(o.id) })).sort((a, b) => b.done - a.done || b.plain - a.plain);
+  // sotuvchisi belgilanmagan sotuvlar: hech bir operator kanbanida ko'rinmaydi — admin sotuvchini belgilashi kerak
+  const noSeller = opId ? [] : db.prepare(`SELECT l.id, l.name, l.status, l.sale_amount FROM leads l WHERE ${SALE} AND l.assigned_to IS NULL ORDER BY ${SALE_AT} DESC LIMIT 50`).all(from, to);
   // Reyting: hamma operator hammani ko'radi (motivatsiya) — faqat umumiy sonlar, mijoz ma'lumotisiz
   const ranking = opStats.filter(o => o.active).map(o => ({ id: o.id, name: o.name, leads: o.total, leads_sold: o.leads_sold, ...salesOf(o.id) }));
   const operators = opId ? [] : opStats;
 
-  const sources = db.prepare(`SELECT COALESCE(source,'—') AS source, COUNT(*) AS total, SUM(status IN ${SOLD_SQL}) AS sold, COALESCE(SUM(CASE WHEN status IN ${SOLD_SQL} THEN sale_amount END), 0) AS revenue
-    FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY source ORDER BY total DESC LIMIT 12`).all(from, to);
-
+  // manba / sayt kesimida: lead va konversiya — shu davrda kelganlar, sotuvlar — kanbandagi kabi
+  const breakdown = col => {
+    const rows = new Map();
+    const row = k => { if (!rows.has(k)) rows.set(k, { key: k, total: 0, leads_sold: 0, lost: 0, done: 0, done_sum: 0, plain: 0, plain_sum: 0 }); return rows.get(k); };
+    for (const { k, ...r } of db.prepare(`SELECT COALESCE(${col}, '—') AS k, COUNT(*) AS total, SUM(l.status IN ${SOLD_SQL}) AS leads_sold FROM leads l WHERE l.created_at >= ? AND l.created_at < ? ${scope} GROUP BY k`).all(from, to)) Object.assign(row(k), r);
+    for (const { k, done, done_sum, plain, plain_sum } of db.prepare(`SELECT COALESCE(${col}, '—') AS k, ${SALE_SUMS} FROM leads l WHERE ${SALE} ${scope} GROUP BY k`).all(from, to)) Object.assign(row(k), { done, done_sum, plain, plain_sum });
+    for (const { k, n } of db.prepare(`SELECT COALESCE(${col}, '—') AS k, COUNT(*) AS n FROM leads l WHERE l.status = 'sotib_bolmaydi' AND l.status_at >= ? AND l.status_at < ? ${scope} GROUP BY k`).all(from, to)) row(k).lost = n;
+    return [...rows.values()].sort((a, b) => b.total - a.total || b.done + b.plain - a.done - a.plain);
+  };
+  let sources = breakdown('l.source');
+  if (sources.length > 12) { // qolganlari bitta qatorda — yig'indi to'liq chiqsin
+    const rest = sources.slice(11).reduce((a, r) => { for (const k in a) if (k !== 'key') a[k] += r[k]; return a; }, { key: 'Boshqalar', total: 0, leads_sold: 0, lost: 0, done: 0, done_sum: 0, plain: 0, plain_sum: 0 });
+    sources = [...sources.slice(0, 11), rest];
+  }
   // landing versiyalari bo'yicha (qaysi dizayn yaxshiroq sotadi)
-  const sites = db.prepare(`SELECT COALESCE(l.site,'—') AS site, s.name, COUNT(*) AS total, SUM(l.status IN ${SOLD_SQL}) AS sold, SUM(l.status='sotib_bolmaydi') AS lost, COALESCE(SUM(CASE WHEN l.status IN ${SOLD_SQL} THEN l.sale_amount END), 0) AS revenue
-    FROM leads l LEFT JOIN sites s ON s.key = l.site WHERE l.created_at >= ? AND l.created_at < ? ${scope} GROUP BY l.site ORDER BY total DESC`).all(from, to);
+  const siteNames = new Map(db.prepare('SELECT key, name FROM sites').all().map(x => [x.key, x.name]));
+  const sites = breakdown('l.site').map(x => ({ ...x, name: siteNames.get(x.key) }));
 
   // kunlar kesimida (Toshkent vaqti, UTC+5)
   const daily = db.prepare(`SELECT date(created_at, '+5 hours') AS day, COUNT(*) AS total, SUM(status IN ${SOLD_SQL}) AS sold
     FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY day ORDER BY day`).all(from, to);
-  const dailySales = db.prepare(`SELECT date(${SALE_AT}, '+5 hours') AS day, COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue
+  const dailySales = db.prepare(`SELECT date(${SALE_AT}, '+5 hours') AS day, ${SALE_SUMS}
     FROM leads l WHERE ${SALE} ${scope} GROUP BY day ORDER BY day`).all(from, to);
 
   // oxirgi sotuvlar ro'yxati
   const recentSales = db.prepare(`SELECT l.id, l.name, l.phone, l.status, l.sale_amount, ${SALE_AT} AS sale_at, l.site, u.name AS operator_name
     FROM leads l LEFT JOIN users u ON u.id = l.assigned_to WHERE ${SALE} ${scope} ORDER BY sale_at DESC LIMIT 15`).all(from, to);
 
-  res.json({ total, byStatus, unassigned, overdue, operators, ranking, sources, sites, daily, sales, dailySales, recentSales, delivered, plain, deliveredList });
+  res.json({ total, leads_sold, noSeller, byStatus, unassigned, overdue, operators, ranking, sources, sites, daily, sales, dailySales, recentSales, delivered, plain, deliveredList });
 });
 
 /* ---------- Faoliyat jurnali (admin hamma jarayonni ko'radi) ---------- */

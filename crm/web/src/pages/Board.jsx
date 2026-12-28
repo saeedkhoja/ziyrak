@@ -60,10 +60,12 @@ export default function Board() {
   const dFrom = dates.from ? new Date(dates.from + 'T00:00') : null, dTo = dates.to ? new Date(dates.to + 'T00:00') : null;
   const oneDay = dFrom && dates.from === dates.to;
   const title = oneDay ? dayLabel(dFrom) : !dFrom && !dTo ? 'Hammasi' : `${dFrom ? dayLabel(dFrom) : '…'} — ${dTo ? dayLabel(dTo) : '…'}`;
-  // shu davrning kassasi: "Sotildi" va "Muvaffaqiyatli" ustunlaridagi hamma sotuv (server faqat shu davrnikini beradi)
-  const soldDay = (data?.items || []).filter(l => isSold(l.status));
-  const doneToday = soldDay.length;
-  const revenueToday = soldDay.reduce((a, l) => a + (l.sale_amount || 0), 0);
+  // shu davrning kassasi: ikki xil sotuv alohida, qo'shib yuborilmaydi
+  const score = key => {
+    const list = (data?.items || []).filter(l => l.status === key);
+    return { n: list.length, sum: list.reduce((a, l) => a + (l.sale_amount || 0), 0) };
+  };
+  const plain = score('sotildi'), done = score('muvaffaqiyatli');
   // ustun ostidagi eslatmalar
   const notes = {
     qayta_aloqa: data?.later > 0 && <p className="muted center sm">+{data.later} ta qayta aloqa keyingi kunlarga belgilangan</p>,
@@ -85,7 +87,8 @@ export default function Board() {
         <div className="board-tools">
           <label className="search"><Icon name="search" size={16} /><input placeholder="Ism yoki telefon" value={q} onChange={e => setQ(e.target.value)} /></label>
           <div className="today-score" title="Tanlangan davrdagi sotuvlar">
-            <b>{doneToday}</b> sotildi{revenueToday > 0 && <> · <b>{fmtSumShort(revenueToday)}</b> so‘m</>}
+            <span><b>{plain.n}</b> sotildi{plain.sum > 0 && ` · ${fmtSumShort(plain.sum)}`}</span>
+            <span><b>{done.n}</b> muvaffaqiyatli{done.sum > 0 && ` · ${fmtSumShort(done.sum)}`}</span>
           </div>
         </div>
       </header>
