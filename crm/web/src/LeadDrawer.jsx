@@ -42,7 +42,10 @@ export default function LeadDrawer({ id, onClose }) {
     catch (e) { toast(e.message, { type: 'err' }); }
   };
   const assign = async opId => {
-    try { await api('/leads/assign', { method: 'POST', body: { ids: [id], operator_id: opId || null } }); bump(); toast('Biriktirildi'); }
+    const sale = isSold(lead.status);
+    const to = operators.find(o => String(o.id) === opId)?.name || 'operatorsiz';
+    if (sale && !confirm(`Bu sotuv ${lead.operator_name || 'operatorsiz'} hisobidan ${to} hisobiga o‘tadi (oylik va reyting ham). Davom etasizmi?`)) return;
+    try { await api('/leads/assign', { method: 'POST', body: { ids: [id], operator_id: opId || null, change_seller: sale } }); bump(); toast('Biriktirildi'); }
     catch (e) { toast(e.message, { type: 'err' }); }
   };
   const startEdit = () => {
@@ -132,7 +135,7 @@ export default function LeadDrawer({ id, onClose }) {
             <div className="sect">
               <h4>Ma’lumot</h4>
               <dl className="kv">
-                <dt>Operator</dt>
+                <dt>{isSold(lead.status) ? 'Sotuvchi' : 'Operator'}</dt>
                 <dd>{admin ? (
                   <select className="input sm" value={lead.assigned_to || ''} onChange={e => assign(e.target.value)}>
                     <option value="">— Taqsimlanmagan —</option>

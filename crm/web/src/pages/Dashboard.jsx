@@ -1,17 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, STATUSES, startOfDay, addDays, pct, fmtSum, fmtSumShort, fmtNum, ago, displayName, fmtTime, download, STATUS } from '../lib.js';
+import { api, STATUSES, addDays, toLocalInput, pct, fmtSum, fmtSumShort, fmtNum, ago, displayName, fmtTime, download, STATUS } from '../lib.js';
 import { Icon, Spinner } from '../ui.jsx';
 import Ranking from '../Ranking.jsx';
 
-const RANGES = [['today', 'Bugun'], ['7', '7 kun'], ['30', '30 kun'], ['all', 'Hammasi']];
-function rangeOf(r) {
-  const t = startOfDay(new Date());
-  if (r === 'today') return { from: t.toISOString(), to: addDays(t, 1).toISOString() };
-  if (r === 'all') return {};
-  return { from: addDays(t, -(+r - 1)).toISOString(), to: addDays(t, 1).toISOString() };
+const RANGES = [['today', 'Bugun'], ['7', '7 kun'], ['30', '30 kun'], ['month', 'Shu oy'], ['all', 'Hammasi']];
+const ymd = d => toLocalInput(d).slice(0, 10);
+// tayyor davr → { from, to } (YYYY-MM-DD, ikkala kun ham kiradi)
+function preset(r) {
+  const t = new Date();
+  if (r === 'all') return { from: '', to: '' };
+  if (r === 'month') return { from: ymd(new Date(t.getFullYear(), t.getMonth(), 1)), to: ymd(t) };
+  return { from: ymd(addDays(t, r === 'today' ? 0 : -(+r - 1))), to: ymd(t) };
 }
+const rangeOf = ({ from, to }) => ({
+  from: from ? new Date(from + 'T00:00').toISOString() : undefined,
+  to: to ? addDays(new Date(to + 'T00:00'), 1).toISOString() : undefined,
+});
 
 export default function Dashboard() {
   const { user, version, toast, bump, operators } = useApp();
@@ -21,12 +27,21 @@ export default function Dashboard() {
   const opUser = op ? operators.find(o => String(o.id) === op) : null;
   const setOp = v => { const x = new URLSearchParams(sp); if (v) x.set('op', v); else x.delete('op'); setSp(x, { replace: true }); };
   const open = id => { const x = new URLSearchParams(sp); x.set('lead', id); setSp(x); };
-  const [range, setRange] = useState('7');
+  const [picked, setPicked] = useState('month'); // tayyor davr yoki null (sana qo'lda tanlangan)
+  const [dates, setDates] = useState(() => preset('month'));
+  const { from, to } = dates;
+  const range = useMemo(() => rangeOf({ from, to }), [from, to]);
+  const pick = k => { setPicked(k); setDates(preset(k)); };
+  // boshlanish tugashdan keyin bo'lib qolsa, ikkinchisi ham shu kunga suriladi
+  const setDate = (k, v) => {
+    setPicked(null);
+    setDates(d => { const n = { ...d, [k]: v }; if (n.from && n.to && n.from > n.to) n[k === 'from' ? 'to' : 'from'] = v; return n; });
+  };
   const [s, setS] = useState(null);
 
   useEffect(() => {
     let stop = false;
-    const load = quiet => api('/stats', { query: { ...rangeOf(range), operator: op } })
+    const load = quiet => api('/stats', { query: { ...range, operator: op } })
       .then(d => { if (!stop) setS(d); })
       .catch(e => { if (!stop && !quiet) toast(e.message, { type: 'err' }); });
     load();
@@ -38,7 +53,7 @@ export default function Dashboard() {
   const [dl, setDl] = useState(false);
   const downloadDelivered = async () => {
     setDl(true);
-    try { await download('/export/delivered', { ...rangeOf(range), operator: op }, 'muvaffaqiyatli-sotuvlar.xlsx'); }
+    try { await download('/export/delivered', { ...range, operator: op }, 'muvaffaqiyatli-sotuvlar.xlsx'); }
     catch (e) { toast(e.message, { type: 'err' }); }
     finally { setDl(false); }
   };
@@ -64,23 +79,30 @@ export default function Dashboard() {
             {opUser && <Link className="btn ghost sm" to={`/board?op=${opUser.id}`}>Kanbanini ochish</Link>}
           </div>
         )}
-        <div className="seg sm">
-          {RANGES.map(([k, l]) => <button key={k} className={range === k ? 'on' : ''} onClick={() => setRange(k)}>{l}</button>)}
+        <div className="dash-range">
+          <div className="seg sm">
+            {RANGES.map(([k, l]) => <button key={k} className={picked === k ? 'on' : ''} aria-pressed={picked === k} onClick={() => pick(k)}>{l}</button>)}
+          </div>
+          <div className="dates">
+            <input className="input sm" type="date" aria-label="Qaysi sanadan" value={from} onChange={e => setDate('from', e.target.value)} />
+            <span>—</span>
+            <input className="input sm" type="date" aria-label="Qaysi sanagacha" value={to} onChange={e => setDate('to', e.target.value)} />
+          </div>
         </div>
       </header>
       {!s ? <Spinner /> : <>
         <div className="tiles">
           <div className="tile money" title={fmtSum(s.sales.revenue)}>
-            <span>Tushum</span><b>{fmtSumShort(s.sales.revenue)}<small>so‘m</small></b>
+            <span>Jami sotuv</span><b>{fmtSumShort(s.sales.revenue)}<small>so‘m</small></b>
             <em>{s.sales.count} ta sotuv{s.sales.no_amount > 0 ? ` · ${s.sales.no_amount} tasida summa yo‘q` : ''}</em>
           </div>
           <div className="tile success" title={fmtSum(s.delivered.revenue)}>
             <span>Muvaffaqiyatli sotuv</span><b>{fmtSumShort(s.delivered.revenue)}<small>so‘m</small></b>
             <em>{s.delivered.count} ta yetkazildi</em>
           </div>
-          <div className="tile transit" title={fmtSum(s.transit.revenue)}>
-            <span>Yo‘lda (mijozga chiqib ketyapti)</span><b>{fmtSumShort(s.transit.revenue)}<small>so‘m</small></b>
-            <em>hozir {s.transit.count} ta buyurtma yo‘lda</em>
+          <div className="tile transit" title={fmtSum(s.plain.revenue)}>
+            <span>Oddiy sotuv (hali yetkazilmagan)</span><b>{fmtSumShort(s.plain.revenue)}<small>so‘m</small></b>
+            <em>{s.plain.count} ta sotildi, yo‘lda</em>
           </div>
           <div className="tile" title={fmtSum(s.sales.count ? s.sales.revenue / s.sales.count : 0)}>
             <span>O‘rtacha chek</span><b>{fmtSumShort(s.sales.count ? s.sales.revenue / s.sales.count : 0)}<small>so‘m</small></b>
@@ -96,7 +118,7 @@ export default function Dashboard() {
             <div className={'tile' + (s.overdue ? ' bad' : '')}><span>Muddati o‘tgan qayta aloqa</span><b>{s.overdue}</b></div>
           )}
         </div>
-        <p className="muted sm" style={{ margin: '-8px 0 14px' }}>Tushum — sotilgan kun bo‘yicha, muvaffaqiyatli — yetkazilgan kun bo‘yicha, leadlar soni — kelgan kun bo‘yicha. “Yo‘lda” — hozirgi holat.</p>
+        <p className="muted sm" style={{ margin: '-8px 0 14px' }}>Muvaffaqiyatli sotuv — yetkazilgan kun bo‘yicha, oddiy sotuv — sotilgan kun bo‘yicha. Oddiy sotuv yetkazilgach muvaffaqiyatliga o‘tadi, shuning uchun har bir sotuv bir marta sanaladi. Leadlar — kelgan kun bo‘yicha.</p>
 
         <Ranking list={s.ranking} meId={admin ? +op : user.id} self={!admin} />
 
@@ -144,7 +166,7 @@ export default function Dashboard() {
                   <li key={x.id}>
                     <button className="sl-main" onClick={() => open(x.id)}>
                       <b>{displayName(x)}</b>
-                      <span><i className="dot" style={{ '--c': STATUS[x.status]?.color }} />{STATUS[x.status]?.label} · {ago(x.sold_at)}{admin && x.operator_name ? ' · ' + x.operator_name : ''}{x.site ? ' · ' + String(x.site).toUpperCase() : ''}</span>
+                      <span><i className="dot" style={{ '--c': STATUS[x.status]?.color }} />{STATUS[x.status]?.label} · {ago(x.sale_at)}{admin && x.operator_name ? ' · ' + x.operator_name : ''}{x.site ? ' · ' + String(x.site).toUpperCase() : ''}</span>
                     </button>
                     <span className="sl-sum">{x.sale_amount ? fmtSum(x.sale_amount) : '—'}</span>
                   </li>
@@ -161,21 +183,26 @@ export default function Dashboard() {
 
         {admin && !op && s.operators.length > 0 && (
           <section className="card-box">
-            <h3>Operatorlar bo‘yicha tushum</h3>
+            <h3>Operatorlar bo‘yicha sotuvlar</h3>
             <div className="table-wrap">
               <table className="tbl">
-                <thead><tr><th>Operator</th><th className="num">Sotuvlar</th><th className="num">Tushum</th><th className="num">Muvaffaqiyatli</th><th className="num">O‘rtacha chek</th><th className="num">Ulush</th></tr></thead>
+                <thead><tr><th>Operator</th><th className="num">Muvaffaqiyatli</th><th className="num">Summa</th><th className="num">Oddiy</th><th className="num">Summa</th><th className="num">Jami</th><th className="num">Jami summa</th></tr></thead>
                 <tbody>
-                  {s.operators.map(o => (
+                  {withoutSeller(s).map(o => (
                     <tr key={o.id} className={o.active ? '' : 'dim'}>
-                      <td>{o.name}</td><td className="num">{o.sales || 0}</td>
-                      <td className="num"><b>{fmtNum(o.revenue)}</b></td>
-                      <td className="num">{fmtNum(o.delivered)}</td>
-                      <td className="num">{o.sales ? fmtNum(o.revenue / o.sales) : '—'}</td>
-                      <td className="num">{pct(o.revenue, s.sales.revenue)}%</td>
+                      <td>{o.name}</td>
+                      <td className="num">{o.done}</td><td className="num"><b>{fmtNum(o.done_sum)}</b></td>
+                      <td className="num">{o.plain}</td><td className="num">{fmtNum(o.plain_sum)}</td>
+                      <td className="num">{o.sales}</td><td className="num"><b>{fmtNum(o.revenue)}</b></td>
                     </tr>
                   ))}
                 </tbody>
+                <tfoot><tr>
+                  <td>Jami</td>
+                  <td className="num">{s.delivered.count}</td><td className="num">{fmtNum(s.delivered.revenue)}</td>
+                  <td className="num">{s.plain.count}</td><td className="num">{fmtNum(s.plain.revenue)}</td>
+                  <td className="num">{s.sales.count}</td><td className="num">{fmtNum(s.sales.revenue)}</td>
+                </tr></tfoot>
               </table>
             </div>
           </section>
@@ -241,6 +268,13 @@ export default function Dashboard() {
       </>}
     </div>
   );
+}
+
+/* Operatorga biriktirilmagan sotuvlar ham alohida qatorda chiqadi — jami summa qatorlar yig'indisiga teng bo'lsin */
+function withoutSeller(s) {
+  const left = { id: 'none', name: 'Operatorsiz', active: true, done: s.delivered.count, done_sum: s.delivered.revenue, plain: s.plain.count, plain_sum: s.plain.revenue, sales: s.sales.count, revenue: s.sales.revenue };
+  for (const o of s.operators) for (const k of ['done', 'done_sum', 'plain', 'plain_sum', 'sales', 'revenue']) left[k] -= o[k];
+  return left.sales > 0 ? [...s.operators, left] : s.operators;
 }
 
 /* Holatlar: bitta segmentli chiziq + yorliqli legenda (rang yolg'iz ishlatilmaydi) */

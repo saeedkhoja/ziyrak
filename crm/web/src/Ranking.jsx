@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { fmtNum, fmtSum, pct } from './lib.js';
 
 const METRICS = {
-  revenue: { tab: 'Tushum', fmt: fmtSum },
-  sales: { tab: 'Sotuvlar soni', fmt: n => `${fmtNum(n)} ta` },
+  sales: { tab: 'Sotuvlar soni', fmt: n => `${fmtNum(n)} ta`, done: 'done', plain: 'plain' },
+  revenue: { tab: 'Tushum', fmt: fmtSum, done: 'done_sum', plain: 'plain_sum' },
 };
 
 /* Tartib: tanlangan ko'rsatkich, teng bo'lsa ikkinchisi. Ikkalasi ham teng bo'lsa — bir xil o'rin.
@@ -28,7 +28,7 @@ function message(rows, me, key) {
 }
 
 export default function Ranking({ list, meId, self }) {
-  const [key, setKey] = useState('revenue');
+  const [key, setKey] = useState('sales');
   if (!list?.length) return null;
   const rows = rank(list, key), max = Math.max(1, ...rows.map(o => o[key]));
   const me = self && rows.find(o => o.id === meId);
@@ -53,8 +53,12 @@ export default function Ranking({ list, meId, self }) {
                 <b className="break">{o.name}{self && o.id === meId && <em>Siz</em>}</b>
                 <strong>{METRICS[key].fmt(o[key])}</strong>
               </div>
-              <div className="rk-bar"><i style={{ width: `${(o[key] / max) * 100}%` }} /></div>
-              <span className="muted sm">{key === 'revenue' ? `${o.sales} ta sotuv` : fmtSum(o.revenue)} · konversiya {pct(o.leads_sold, o.leads)}% ({o.leads} ta leaddan {o.leads_sold} tasi)</span>
+              <div className="rk-bar"><i className="done" style={{ width: `${(o[METRICS[key].done] / max) * 100}%` }} /><i className="plain" style={{ width: `${(o[METRICS[key].plain] / max) * 100}%` }} /></div>
+              <div className="rk-kinds">
+                <span><i className="done" />Muvaffaqiyatli: <b>{o.done} ta</b> · {fmtSum(o.done_sum)}</span>
+                <span><i className="plain" />Oddiy: <b>{o.plain} ta</b> · {fmtSum(o.plain_sum)}</span>
+              </div>
+              <span className="muted sm">Jami {key === 'revenue' ? `${o.sales} ta sotuv` : fmtSum(o.revenue)} · konversiya {pct(o.leads_sold, o.leads)}%</span>
             </div>
           </li>
         ))}

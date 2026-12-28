@@ -167,6 +167,31 @@ export function addEvent(leadId, userId, type, { from = null, to = null, text = 
     .run(leadId, userId ?? null, type, from, to, text, callbackAt, now());
 }
 
+// Bir martalik tuzatish: sotilgan lead keyin boshqa operatorga biriktirilgan bo'lsa, sotuv ham unga o'tib ketgan edi.
+// Sotuvni operatorning o'zi belgilagan bo'lsa (tarixda bor) — sotuv unga qaytariladi. Admin belgilagan sotuvlarga tegilmaydi.
+export function restoreSaleOwners() {
+  if (getSetting('sale_owners_restored', false)) return;
+  tx(() => {
+    const leads = db.prepare(`SELECT l.id, l.assigned_to, l.sold_at, u.name FROM leads l LEFT JOIN users u ON u.id = l.assigned_to
+                              WHERE l.status IN ('sotildi','muvaffaqiyatli')`).all();
+    // hozirgi sotuvni boshlagan o'tish: sold_at ga eng yaqini
+    const seller = db.prepare(`SELECT u.id, u.name, u.role FROM lead_events e JOIN users u ON u.id = e.user_id
+      WHERE e.lead_id = ? AND e.type = 'status' AND e.to_status IN ('sotildi','muvaffaqiyatli')
+        AND COALESCE(e.from_status, '') NOT IN ('sotildi','muvaffaqiyatli')
+      ORDER BY ABS(julianday(e.at) - julianday(COALESCE(?, e.at))), e.id DESC LIMIT 1`);
+    let n = 0;
+    for (const l of leads) {
+      const s = seller.get(l.id, l.sold_at);
+      if (!s || s.role !== 'operator' || s.id === l.assigned_to) continue;
+      db.prepare('UPDATE leads SET assigned_to = ?, updated_at = ? WHERE id = ?').run(s.id, now(), l.id);
+      addEvent(l.id, null, 'comment', { text: `Sotuv haqiqiy sotuvchiga qaytarildi: ${l.name || 'operatorsiz'} → ${s.name}` });
+      n++;
+    }
+    setSetting('sale_owners_restored', true);
+    console.log(`Sotuvlar tekshirildi: ${leads.length} ta, haqiqiy sotuvchiga qaytarildi: ${n} ta`);
+  });
+}
+
 // Birinchi ishga tushishda super admin yaratiladi
 export function ensureAdmin() {
   const has = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'").get().n;

@@ -32,7 +32,7 @@ export default function Leads() {
 
   const assign = async () => {
     if (!sel.size) return;
-    try { const r = await api('/leads/assign', { method: 'POST', body: { ids: [...sel], operator_id: target === 'none' ? null : +target } }); toast(`${r.count} ta lead biriktirildi`); setSel(new Set()); bump(); }
+    try { const r = await api('/leads/assign', { method: 'POST', body: { ids: [...sel], operator_id: target === 'none' ? null : +target } }); toast(`${r.count} ta lead biriktirildi` + (r.skipped_sales ? `. ${r.skipped_sales} ta sotilgan lead o‘z sotuvchisida qoldi` : '')); setSel(new Set()); bump(); }
     catch (e) { toast(e.message, { type: 'err' }); }
   };
   const distribute = async () => {

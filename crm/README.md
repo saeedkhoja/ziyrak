@@ -19,6 +19,12 @@ Landingdan kelgan arizalarni (leadlarni) boshqarish tizimi.
 
 Login turi foydalanuvchi turiga mos kelmasa kirish rad etiladi.
 
+## Sotuvlar hisobi (oylik uchun)
+
+- **Sotuv sotgan operatorda qoladi.** Sotilgan lead ommaviy biriktirish va "teng bo'lish"da boshqa operatorga o'tmaydi. Sotuvchini faqat admin lead oynasida ("Sotuvchi") ataylab almashtiradi.
+- **Muvaffaqiyatli sotuv** yetkazilgan kuni, **oddiy sotuv** (hali yo'lda) sotilgan kuni bo'yicha sanaladi. Yetkazilgach oddiydan muvaffaqiyatliga o'tadi, shuning uchun har bir sotuv bir marta hisoblanadi.
+- Dashboard'da istalgan sanadan sanagacha tanlanadi, ikkala kun ham kiradi.
+
 ## Lead holatlari
 
 **Yangi → Bog'lanildi → Qayta aloqa → Sotildi → Sotib bo'lmaydi**

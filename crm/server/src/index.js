@@ -2,7 +2,7 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { db, STATUSES, SOLD, FOREIGN_SQL, isForeignPhone, now, tx, addEvent, ensureAdmin, getSetting, setSetting } from './db.js';
+import { db, STATUSES, SOLD, FOREIGN_SQL, isForeignPhone, now, tx, addEvent, ensureAdmin, restoreSaleOwners, getSetting, setSetting } from './db.js';
 import { buildXlsx, S as XS } from './xlsx.js';
 import { normalizeIncoming, registerSiteFields, listSites, updateSite, createSite, getSiteByKey, cleanSiteKey, cleanKey } from './sites.js';
 import { normPhone, findByPhone, duplicateGroups, mergeDuplicates, addRepeatRequest } from './duplicates.js';
@@ -10,6 +10,7 @@ import { signToken, publicUser, requireAuth, requireAdmin } from './auth.js';
 import { vapidPublicKey, saveSubscription, removeSubscription, pushToUser, pushToAdmins, startCallbackScheduler } from './push.js';
 
 ensureAdmin();
+restoreSaleOwners();
 
 const app = express();
 app.set('trust proxy', true);
@@ -74,12 +75,15 @@ function leastLoadedOperators(onlyIds) {
   return ops;
 }
 
-function assignLeads(ids, operatorId, byUser) {
+// Sotilgan lead sotuvchining hisobida qoladi (oylik shundan hisoblanadi): ommaviy biriktirish va taqsimlash unga tegmaydi.
+// Sotuvchini faqat admin lead oynasida ataylab almashtiradi (sales: true).
+function assignLeads(ids, operatorId, byUser, { sales = false } = {}) {
   const stamp = now();
   let count = 0;
   for (const id of ids) {
-    const l = db.prepare(`SELECT id, assigned_to, ${FOREIGN_SQL} AS xorijiy FROM leads l WHERE id = ?`).get(id);
+    const l = db.prepare(`SELECT id, status, assigned_to, ${FOREIGN_SQL} AS xorijiy FROM leads l WHERE id = ?`).get(id);
     if (!l || (operatorId && l.xorijiy)) continue; // boshqa davlat raqami operatorga berilmaydi
+    if (SOLD.includes(l.status) && l.assigned_to && !sales) continue;
     count++;
     if (l.assigned_to === operatorId) continue;
     db.prepare('UPDATE leads SET assigned_to = ?, assigned_at = ?, updated_at = ? WHERE id = ?')
@@ -342,17 +346,20 @@ app.post('/api/leads/assign', requireAdmin, (req, res) => {
     const op = db.prepare("SELECT * FROM users WHERE id = ? AND role = 'operator'").get(opId);
     if (!op) bad('Operator topilmadi');
   }
-  const count = tx(() => assignLeads(ids, opId, req.user.id));
-  if (opId && !count) bad('Boshqa davlat raqami operatorga biriktirilmaydi');
-  if (opId) pushToUser(opId, { title: 'Sizga yangi leadlar', body: `${count} ta lead biriktirildi`, url: '/' }).catch(() => {});
-  res.json({ ok: true, count });
+  const sales = req.body.change_seller === true && ids.length === 1;
+  const isSale = db.prepare(`SELECT 1 FROM leads WHERE id = ? AND assigned_to IS NOT NULL AND status IN ${SOLD_SQL}`);
+  const skippedSales = sales ? 0 : ids.filter(id => isSale.get(id)).length;
+  const count = tx(() => assignLeads(ids, opId, req.user.id, { sales }));
+  if (opId && !count && !skippedSales) bad('Boshqa davlat raqami operatorga biriktirilmaydi');
+  if (opId && count) pushToUser(opId, { title: 'Sizga yangi leadlar', body: `${count} ta lead biriktirildi`, url: '/' }).catch(() => {});
+  res.json({ ok: true, count, skipped_sales: skippedSales });
 });
 
 // Admin: leadlarni operatorlarga teng bo'lib berish (eng kam yuklangan operatorga birinchi)
 app.post('/api/leads/distribute', requireAdmin, (req, res) => {
   let ids = (req.body.ids || []).map(Number).filter(Boolean);
   if (!ids.length) ids = db.prepare(`SELECT id FROM leads l WHERE assigned_to IS NULL AND status IN ('yangi','boglanildi','qayta_aloqa') AND NOT ${FOREIGN_SQL} ORDER BY created_at`).all().map(r => r.id);
-  const local = db.prepare(`SELECT 1 FROM leads l WHERE id = ? AND NOT ${FOREIGN_SQL}`);
+  const local = db.prepare(`SELECT 1 FROM leads l WHERE id = ? AND NOT ${FOREIGN_SQL} AND NOT (l.assigned_to IS NOT NULL AND l.status IN ${SOLD_SQL})`);
   ids = ids.filter(id => local.get(id));
   const ops = leastLoadedOperators((req.body.operator_ids || []).map(Number));
   if (!ops.length) bad('Faol operator yo‘q');
@@ -436,36 +443,36 @@ app.get('/api/stats', (req, res) => {
   const byStatus = Object.fromEntries(STATUSES.map(s => [s, 0]));
   for (const r of db.prepare(`SELECT status, COUNT(*) AS n FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY status`).all(from, to)) byStatus[r.status] = r.n;
   const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
-  // Tushum — sotilgan sana (status_at) bo'yicha: bugun sotilgani bugungi pulga kiradi
-  const SALE = `l.status IN ${SOLD_SQL} AND l.sold_at >= ? AND l.sold_at < ?`;
-  const DONE = `l.status = 'muvaffaqiyatli' AND l.delivered_at >= ? AND l.delivered_at < ?`;
-  const sales = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue, COALESCE(SUM(sale_amount IS NULL), 0) AS no_amount
-    FROM leads l WHERE ${SALE} ${scope}`).get(from, to);
-  // muvaffaqiyatli (yetkazilgan) — yetkazilgan kun bo'yicha; yo'lda — hozir "sotildi"da turganlar (sanadan qat'i nazar)
-  const delivered = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue FROM leads l WHERE ${DONE} ${scope}`).get(from, to);
-  const transit = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue FROM leads l WHERE l.status = 'sotildi' ${scope}`).get();
-  const deliveredList = db.prepare(`SELECT l.id, l.name, l.phone, l.sale_amount, l.order_address, l.delivered_at, u.name AS operator_name
-    FROM leads l LEFT JOIN users u ON u.id = l.assigned_to WHERE ${DONE} ${scope} ORDER BY l.delivered_at DESC LIMIT 20`).all(from, to);
+  // Har bir sotuv faqat bir marta sanaladi: yetkazilgan bo'lsa — yetkazilgan kuni "muvaffaqiyatli", yo'lda bo'lsa — sotilgan kuni "oddiy".
+  // Shunda oddiy + muvaffaqiyatli = jami, oylik hisobida sotuv ikki oyga tushmaydi.
+  const SALE_AT = `(CASE l.status WHEN 'muvaffaqiyatli' THEN COALESCE(l.delivered_at, l.sold_at, l.status_at) ELSE COALESCE(l.sold_at, l.status_at) END)`;
+  const SALE = `l.status IN ${SOLD_SQL} AND ${SALE_AT} >= ? AND ${SALE_AT} < ?`;
+  const SALE_SUMS = `COUNT(*) AS sales, COALESCE(SUM(l.sale_amount), 0) AS revenue, COALESCE(SUM(l.sale_amount IS NULL), 0) AS no_amount,
+      COALESCE(SUM(l.status = 'muvaffaqiyatli'), 0) AS done, COALESCE(SUM(CASE WHEN l.status = 'muvaffaqiyatli' THEN l.sale_amount END), 0) AS done_sum,
+      COALESCE(SUM(l.status = 'sotildi'), 0) AS plain, COALESCE(SUM(CASE WHEN l.status = 'sotildi' THEN l.sale_amount END), 0) AS plain_sum`;
+  const all = db.prepare(`SELECT ${SALE_SUMS} FROM leads l WHERE ${SALE} ${scope}`).get(from, to);
+  const sales = { count: all.sales, revenue: all.revenue, no_amount: all.no_amount };
+  const delivered = { count: all.done, revenue: all.done_sum };
+  const plain = { count: all.plain, revenue: all.plain_sum };
+  // operatorlar kesimida — jadval va reyting bitta manbadan
+  const salesBy = new Map(db.prepare(`SELECT l.assigned_to AS id, ${SALE_SUMS} FROM leads l WHERE ${SALE} GROUP BY l.assigned_to`).all(from, to).map(({ id, no_amount, ...r }) => [id, r]));
+  const salesOf = id => salesBy.get(id) || { sales: 0, revenue: 0, done: 0, done_sum: 0, plain: 0, plain_sum: 0 };
+  const deliveredList = db.prepare(`SELECT l.id, l.name, l.phone, l.sale_amount, l.order_address, ${SALE_AT} AS delivered_at, u.name AS operator_name
+    FROM leads l LEFT JOIN users u ON u.id = l.assigned_to WHERE ${SALE} AND l.status = 'muvaffaqiyatli' ${scope} ORDER BY delivered_at DESC LIMIT 20`).all(from, to);
   const unassigned = mine ? 0 : db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE assigned_to IS NULL AND status IN ('yangi','boglanildi','qayta_aloqa') AND NOT ${FOREIGN_SQL}`).get().n;
   const overdue = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE status = 'qayta_aloqa' AND callback_at < ? ${scope}`).get(now()).n;
 
-  const operators = opId ? [] : db.prepare(`SELECT u.id, u.name, u.active,
+  const opStats = db.prepare(`SELECT u.id, u.name, u.active,
       SUM(l.id IS NOT NULL) AS total,
       SUM(l.status = 'yangi') AS yangi, SUM(l.status = 'boglanildi') AS boglanildi, SUM(l.status = 'qayta_aloqa') AS qayta_aloqa,
       SUM(l.status = 'sotildi') AS sotildi, SUM(l.status = 'muvaffaqiyatli') AS muvaffaqiyatli, SUM(l.status = 'sotib_bolmaydi') AS sotib_bolmaydi,
-      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND ${SALE}) AS sales,
-      (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND ${SALE}) AS revenue,
-      (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND ${DONE}) AS delivered
+      COALESCE(SUM(l.status IN ${SOLD_SQL}), 0) AS leads_sold
     FROM users u LEFT JOIN leads l ON l.assigned_to = u.id AND NOT ${FOREIGN_SQL} AND l.created_at >= ? AND l.created_at < ?
-    WHERE u.role = 'operator' GROUP BY u.id ORDER BY revenue DESC, total DESC`).all(from, to, from, to, from, to, from, to);
-
+    WHERE u.role = 'operator' GROUP BY u.id ORDER BY u.name`).all(from, to)
+    .map(o => ({ ...o, ...salesOf(o.id) })).sort((a, b) => b.revenue - a.revenue || b.sales - a.sales);
   // Reyting: hamma operator hammani ko'radi (motivatsiya) — faqat umumiy sonlar, mijoz ma'lumotisiz
-  const ranking = db.prepare(`SELECT u.id, u.name,
-      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND ${SALE}) AS sales,
-      (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND ${SALE}) AS revenue,
-      COUNT(l.id) AS leads, COALESCE(SUM(l.status IN ${SOLD_SQL}), 0) AS leads_sold
-    FROM users u LEFT JOIN leads l ON l.assigned_to = u.id AND NOT ${FOREIGN_SQL} AND l.created_at >= ? AND l.created_at < ?
-    WHERE u.role = 'operator' AND u.active = 1 GROUP BY u.id ORDER BY u.name`).all(from, to, from, to, from, to);
+  const ranking = opStats.filter(o => o.active).map(o => ({ id: o.id, name: o.name, leads: o.total, leads_sold: o.leads_sold, ...salesOf(o.id) }));
+  const operators = opId ? [] : opStats;
 
   const sources = db.prepare(`SELECT COALESCE(source,'—') AS source, COUNT(*) AS total, SUM(status IN ${SOLD_SQL}) AS sold, COALESCE(SUM(CASE WHEN status IN ${SOLD_SQL} THEN sale_amount END), 0) AS revenue
     FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY source ORDER BY total DESC LIMIT 12`).all(from, to);
@@ -477,14 +484,14 @@ app.get('/api/stats', (req, res) => {
   // kunlar kesimida (Toshkent vaqti, UTC+5)
   const daily = db.prepare(`SELECT date(created_at, '+5 hours') AS day, COUNT(*) AS total, SUM(status IN ${SOLD_SQL}) AS sold
     FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY day ORDER BY day`).all(from, to);
-  const dailySales = db.prepare(`SELECT date(sold_at, '+5 hours') AS day, COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue
+  const dailySales = db.prepare(`SELECT date(${SALE_AT}, '+5 hours') AS day, COUNT(*) AS count, COALESCE(SUM(sale_amount), 0) AS revenue
     FROM leads l WHERE ${SALE} ${scope} GROUP BY day ORDER BY day`).all(from, to);
 
   // oxirgi sotuvlar ro'yxati
-  const recentSales = db.prepare(`SELECT l.id, l.name, l.phone, l.status, l.sale_amount, l.sold_at, l.site, u.name AS operator_name
-    FROM leads l LEFT JOIN users u ON u.id = l.assigned_to WHERE ${SALE} ${scope} ORDER BY l.sold_at DESC LIMIT 15`).all(from, to);
+  const recentSales = db.prepare(`SELECT l.id, l.name, l.phone, l.status, l.sale_amount, ${SALE_AT} AS sale_at, l.site, u.name AS operator_name
+    FROM leads l LEFT JOIN users u ON u.id = l.assigned_to WHERE ${SALE} ${scope} ORDER BY sale_at DESC LIMIT 15`).all(from, to);
 
-  res.json({ total, byStatus, unassigned, overdue, operators, ranking, sources, sites, daily, sales, dailySales, recentSales, delivered, transit, deliveredList });
+  res.json({ total, byStatus, unassigned, overdue, operators, ranking, sources, sites, daily, sales, dailySales, recentSales, delivered, plain, deliveredList });
 });
 
 /* ---------- Faoliyat jurnali (admin hamma jarayonni ko'radi) ---------- */

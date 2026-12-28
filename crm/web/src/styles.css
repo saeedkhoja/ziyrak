@@ -545,7 +545,13 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
 .rk-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .rk-top strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rk-top em { margin-left: 7px; padding: 2px 8px; border-radius: 999px; background: var(--accent-d); color: #fff; font-style: normal; font-size: 11.5px; }
-.rk-bar { height: 6px; margin: 6px 0 4px; border-radius: 3px; background: var(--line); overflow: hidden; }
-.rk-bar i { display: block; height: 100%; border-radius: 3px; background: #1A9460; transition: width .3s; }
+.rk-bar { display: flex; height: 8px; margin: 6px 0 4px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.rk-bar i { display: block; height: 100%; transition: width .3s; }
+.rk i.done { background: #1A9460; } .rk i.plain { background: #6DB6C9; }
+.rk-kinds { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; color: var(--ink-2); }
+.rk-kinds i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
+.dash-range { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dates { display: flex; align-items: center; gap: 6px; } .dates .input { width: 146px; }
+@media (max-width: 760px) { .dash-range, .dash-range .seg, .dates { width: 100%; } .dash-range .seg button { padding: 0 6px; } .dates .input { flex: 1; width: auto; min-width: 0; } }
 .rk li.none .rk-top { color: var(--muted); }
 @media (max-width: 760px) { .rk li { padding: 10px 8px; gap: 10px; } .box-head .seg { width: 100%; } }
