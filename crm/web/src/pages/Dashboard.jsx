@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
 import { api, STATUSES, startOfDay, addDays, pct, fmtSum, fmtSumShort, fmtNum, ago, displayName, fmtTime, download, STATUS } from '../lib.js';
 import { Icon, Spinner } from '../ui.jsx';
+import Ranking from '../Ranking.jsx';
 
 const RANGES = [['today', 'Bugun'], ['7', '7 kun'], ['30', '30 kun'], ['all', 'Hammasi']];
 function rangeOf(r) {
@@ -23,7 +24,15 @@ export default function Dashboard() {
   const [range, setRange] = useState('7');
   const [s, setS] = useState(null);
 
-  useEffect(() => { api('/stats', { query: { ...rangeOf(range), operator: op } }).then(setS).catch(e => toast(e.message, { type: 'err' })); }, [range, op, version, toast]);
+  useEffect(() => {
+    let stop = false;
+    const load = quiet => api('/stats', { query: { ...rangeOf(range), operator: op } })
+      .then(d => { if (!stop) setS(d); })
+      .catch(e => { if (!stop && !quiet) toast(e.message, { type: 'err' }); });
+    load();
+    const t = setInterval(() => load(true), 60000); // boshqa operatorlarning sotuvlari ham reytingda yangilanib tursin
+    return () => { stop = true; clearInterval(t); };
+  }, [range, op, version, toast]);
 
   const sold = s ? (s.byStatus.sotildi || 0) + (s.byStatus.muvaffaqiyatli || 0) : 0;
   const [dl, setDl] = useState(false);
@@ -88,6 +97,8 @@ export default function Dashboard() {
           )}
         </div>
         <p className="muted sm" style={{ margin: '-8px 0 14px' }}>Tushum — sotilgan kun bo‘yicha, muvaffaqiyatli — yetkazilgan kun bo‘yicha, leadlar soni — kelgan kun bo‘yicha. “Yo‘lda” — hozirgi holat.</p>
+
+        <Ranking list={s.ranking} meId={admin ? +op : user.id} self={!admin} />
 
         <section className="card-box delivered-box">
           <div className="box-head">

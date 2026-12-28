@@ -15,6 +15,7 @@ Landingdan kelgan arizalarni (leadlarni) boshqarish tizimi.
 | Taqsimlash | tanlab biriktiradi yoki "teng bo'lish" (eng kam yuklangan operatorga) | — |
 | Kanban | barcha operatorlar bo'yicha filtr bilan | o'zining kunlik kanbani |
 | Boshqa | Dashboard, operatorlar, faoliyat jurnali, avtomatik taqsimlash | Qayta aloqalar ro'yxati |
+| Sotuvchilar reytingi | Dashboard'da | "Natijalarim"da: hamma faol operatorning sotuv soni, tushumi va konversiyasi ko'rinadi |
 
 Login turi foydalanuvchi turiga mos kelmasa kirish rad etiladi.
 

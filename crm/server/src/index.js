@@ -459,6 +459,14 @@ app.get('/api/stats', (req, res) => {
     FROM users u LEFT JOIN leads l ON l.assigned_to = u.id AND NOT ${FOREIGN_SQL} AND l.created_at >= ? AND l.created_at < ?
     WHERE u.role = 'operator' GROUP BY u.id ORDER BY revenue DESC, total DESC`).all(from, to, from, to, from, to, from, to);
 
+  // Reyting: hamma operator hammani ko'radi (motivatsiya) — faqat umumiy sonlar, mijoz ma'lumotisiz
+  const ranking = db.prepare(`SELECT u.id, u.name,
+      (SELECT COUNT(*) FROM leads l WHERE l.assigned_to = u.id AND ${SALE}) AS sales,
+      (SELECT COALESCE(SUM(sale_amount), 0) FROM leads l WHERE l.assigned_to = u.id AND ${SALE}) AS revenue,
+      COUNT(l.id) AS leads, COALESCE(SUM(l.status IN ${SOLD_SQL}), 0) AS leads_sold
+    FROM users u LEFT JOIN leads l ON l.assigned_to = u.id AND NOT ${FOREIGN_SQL} AND l.created_at >= ? AND l.created_at < ?
+    WHERE u.role = 'operator' AND u.active = 1 GROUP BY u.id ORDER BY u.name`).all(from, to, from, to, from, to);
+
   const sources = db.prepare(`SELECT COALESCE(source,'—') AS source, COUNT(*) AS total, SUM(status IN ${SOLD_SQL}) AS sold, COALESCE(SUM(CASE WHEN status IN ${SOLD_SQL} THEN sale_amount END), 0) AS revenue
     FROM leads l WHERE created_at >= ? AND created_at < ? ${scope} GROUP BY source ORDER BY total DESC LIMIT 12`).all(from, to);
 
@@ -476,7 +484,7 @@ app.get('/api/stats', (req, res) => {
   const recentSales = db.prepare(`SELECT l.id, l.name, l.phone, l.status, l.sale_amount, l.sold_at, l.site, u.name AS operator_name
     FROM leads l LEFT JOIN users u ON u.id = l.assigned_to WHERE ${SALE} ${scope} ORDER BY l.sold_at DESC LIMIT 15`).all(from, to);
 
-  res.json({ total, byStatus, unassigned, overdue, operators, sources, sites, daily, sales, dailySales, recentSales, delivered, transit, deliveredList });
+  res.json({ total, byStatus, unassigned, overdue, operators, ranking, sources, sites, daily, sales, dailySales, recentSales, delivered, transit, deliveredList });
 });
 
 /* ---------- Faoliyat jurnali (admin hamma jarayonni ko'radi) ---------- */

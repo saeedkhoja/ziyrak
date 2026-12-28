@@ -530,3 +530,22 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
 .dup-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; }
 .dup-tag { min-width: 74px; font-size: 12px; font-weight: 700; color: #1A9460; }
 .dup-row.off .dup-tag { color: var(--bad); }
+
+/* Sotuvchilar reytingi */
+.card-box p.rk-sub { margin-bottom: 0; }
+.rk-msg { padding: 10px 12px; margin-bottom: 10px; border-radius: 10px; background: #E9F5FC; color: #14587C; font-weight: 700; line-height: 1.4; }
+.rk { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.rk li { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; }
+.rk li.me { background: #F1F8FD; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.rk-place { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #EEF0F4; color: var(--ink-2); font-weight: 800; }
+.rk-place.p1 { background: var(--gold); color: #3D2B00; }
+.rk-place.p2 { background: #C9D0DC; color: var(--ink); }
+.rk-place.p3 { background: #DDA77B; color: #40210A; }
+.rk-body { flex: 1; min-width: 0; }
+.rk-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.rk-top strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rk-top em { margin-left: 7px; padding: 2px 8px; border-radius: 999px; background: var(--accent-d); color: #fff; font-style: normal; font-size: 11.5px; }
+.rk-bar { height: 6px; margin: 6px 0 4px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.rk-bar i { display: block; height: 100%; border-radius: 3px; background: #1A9460; transition: width .3s; }
+.rk li.none .rk-top { color: var(--muted); }
+@media (max-width: 760px) { .rk li { padding: 10px 8px; gap: 10px; } .box-head .seg { width: 100%; } }
