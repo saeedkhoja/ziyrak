@@ -23,7 +23,15 @@ export default function Board() {
     api('/board', { query: { ...dayRange(day), operator: op } }).then(setData).catch(() => {});
   }, [day, op]);
   useEffect(() => { load(); }, [load, version]);
-  useEffect(() => { const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
+  // sahifa tunda ochiq qolsa, "bugun" yangi kunga o'tadi — yangi sotuvlar kechagi kunda qidirilmasin
+  const today = useRef(+startOfDay(new Date()));
+  useEffect(() => {
+    const t = setInterval(() => {
+      const was = today.current; today.current = +startOfDay(new Date());
+      if (was !== today.current && +day === was) setDay(new Date(today.current)); else load();
+    }, 60000);
+    return () => clearInterval(t);
+  }, [load, day]);
 
   const setLocal = useCallback(u => setData(d => d && ({ ...d, items: d.items.map(x => (x.id === u.id ? { ...x, ...u } : x)) })), []);
   const move = useCallback((lead, to) => changeStatus(lead, to, setLocal), [changeStatus, setLocal]);
@@ -46,11 +54,17 @@ export default function Board() {
   const cur = columns.find(s => s.key === tab) || STATUSES[0]; // telefonda ochiq turgan ustun
 
   const isToday = +day === +startOfDay(new Date());
-  // shu kuni bo'lgan sotuvlar (sotildi + muvaffaqiyatli, sotuv sanasi bo'yicha)
-  const { from: dFrom, to: dTo } = dayRange(day);
-  const soldDay = (data?.items || []).filter(l => isSold(l.status) && l.sold_at >= dFrom && l.sold_at < dTo);
+  // shu kunning kassasi: "Sotildi" va "Muvaffaqiyatli" ustunlaridagi hamma sotuv (server faqat shu kunnikini beradi)
+  const soldDay = (data?.items || []).filter(l => isSold(l.status));
   const doneToday = soldDay.length;
   const revenueToday = soldDay.reduce((a, l) => a + (l.sale_amount || 0), 0);
+  // ustun ostidagi eslatmalar
+  const notes = {
+    qayta_aloqa: data?.later > 0 && <p className="muted center sm">+{data.later} ta qayta aloqa keyingi kunlarga belgilangan</p>,
+    sotildi: data?.undelivered?.count > 0 && (
+      <p className="muted center sm">Oldingi kunlarda {data.undelivered.count} ta yetkazilmagan sotuv bor. <button className="link sm" onClick={() => setDay(startOfDay(new Date(data.undelivered.oldest)))}>Eng eskisini ko‘rish ({dayLabel(new Date(data.undelivered.oldest))})</button></p>
+    ),
+  };
   const openCount = (cols.yangi?.length || 0) + (cols.boglanildi?.length || 0) + (cols.qayta_aloqa?.length || 0);
 
   return (
@@ -107,19 +121,19 @@ export default function Board() {
           <div className="mlist">
             {cols[cur.key].map(l => <LeadCard key={l.id} lead={l} admin={admin} onOpen={() => open(l.id)} onMove={to => move(l, to)} />)}
             {!cols[cur.key].length && <Empty>{cur.key === 'yangi' ? 'Yangi lead yo‘q' : cur === FOREIGN ? 'Boshqa davlat raqami yo‘q' : 'Bu holatda lead yo‘q'}</Empty>}
-            {cur.key === 'qayta_aloqa' && data.later > 0 && <p className="muted center">+{data.later} ta qayta aloqa keyingi kunlarga belgilangan</p>}
+            {notes[cur.key]}
           </div>
         </div>
       ) : (
         <div className="kanban">
-          {columns.map(s => <Column key={s.key} s={s} items={cols[s.key]} admin={admin} later={s.key === 'qayta_aloqa' ? data.later : 0} onOpen={open} onMove={move} />)}
+          {columns.map(s => <Column key={s.key} s={s} items={cols[s.key]} admin={admin} note={notes[s.key]} onOpen={open} onMove={move} />)}
         </div>
       )}
     </div>
   );
 }
 
-function Column({ s, items, admin, later, onOpen, onMove }) {
+function Column({ s, items, admin, note, onOpen, onMove }) {
   const [over, setOver] = useState(false);
   const locked = s === FOREIGN; // raqamga qarab o'zi to'ladi — qo'lda tashlab bo'lmaydi
   return (
@@ -136,7 +150,7 @@ function Column({ s, items, admin, later, onOpen, onMove }) {
       <div className="col-body">
         {items.map(l => <LeadCard key={l.id} lead={l} admin={admin} desktop onOpen={() => onOpen(l.id)} onMove={to => onMove(l, to)} />)}
         {!items.length && <div className="col-empty">{locked ? 'Bunday raqam yo‘q' : 'Bu yerga sudrang'}</div>}
-        {later > 0 && <p className="muted center sm">+{later} ta keyingi kunlarga</p>}
+        {note}
       </div>
     </section>
   );

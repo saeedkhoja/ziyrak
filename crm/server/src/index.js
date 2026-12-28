@@ -19,6 +19,8 @@ app.disable('x-powered-by');
 const OPEN = ['yangi', 'boglanildi', 'qayta_aloqa'];
 const STATUS_LABEL = { yangi: 'Yangi', boglanildi: 'Bog‘lanildi', qayta_aloqa: 'Qayta aloqa', sotildi: 'Sotildi', muvaffaqiyatli: 'Muvaffaqiyatli sotuv', sotib_bolmaydi: 'Sotib bo‘lmaydi' };
 const SOLD_SQL = `('sotildi','muvaffaqiyatli')`;
+// Sotuv qaysi kunning kassasiga tegishli: yo'lda — sotilgan kuni, yetkazilgan — yetkazilgan kuni (kanban va dashboard uchun bitta qoida)
+const SALE_AT = `(CASE l.status WHEN 'muvaffaqiyatli' THEN COALESCE(l.delivered_at, l.sold_at, l.status_at) ELSE COALESCE(l.sold_at, l.status_at) END)`;
 
 class HttpError extends Error { constructor(status, msg, extra) { super(msg); this.status = status; this.extra = extra; } }
 const bad = msg => { throw new HttpError(400, msg); };
@@ -203,7 +205,8 @@ app.get('/api/leads', (req, res) => {
   res.json({ items, total, page, limit });
 });
 
-// Kunlik kanban: ochiq leadlar + shu kunga (yoki o'tib ketgan) qayta aloqalar + shu kuni yopilganlar
+// Kunlik kanban: ochiq leadlar + shu kunga (yoki o'tib ketgan) qayta aloqalar + shu kunning sotuvlari va yopilganlari.
+// Sotuvlar kassa kabi: har kunniki o'z kunida qoladi, keyingi kunga o'tmaydi.
 app.get('/api/board', (req, res) => {
   const from = isoOrNull(req.query.from), to = isoOrNull(req.query.to);
   if (!from || !to) bad('from/to kerak');
@@ -215,13 +218,15 @@ app.get('/api/board', (req, res) => {
   const items = db.prepare(`${LEAD_SELECT} WHERE ${scope} NOT ${FOREIGN_SQL} AND (
       l.status IN ('yangi','boglanildi')
       OR (l.status = 'qayta_aloqa' AND (l.callback_at IS NULL OR l.callback_at < ?))
-      OR l.status = 'sotildi'   -- mijozga chiqib ketyapti: yetkazilguncha har kuni ko'rinib turadi
-      OR (l.status IN ('muvaffaqiyatli','sotib_bolmaydi') AND l.status_at >= ? AND l.status_at < ?)
-    ) ORDER BY l.status_at DESC, l.id DESC`).all(...args, to, from, to).map(rowToLead);
+      OR (l.status IN ${SOLD_SQL} AND ${SALE_AT} >= ? AND ${SALE_AT} < ?)
+      OR (l.status = 'sotib_bolmaydi' AND l.status_at >= ? AND l.status_at < ?)
+    ) ORDER BY l.status_at DESC, l.id DESC`).all(...args, to, from, to, from, to).map(rowToLead);
   const later = db.prepare(`SELECT COUNT(*) AS n FROM leads l WHERE ${scope} NOT ${FOREIGN_SQL} AND l.status = 'qayta_aloqa' AND l.callback_at >= ?`).get(...args, to).n;
+  // oldingi kunlarda sotilib, hali yetkazilmaganlar — esdan chiqmasin deb soni va eng eski kuni
+  const undelivered = db.prepare(`SELECT COUNT(*) AS count, MIN(${SALE_AT}) AS oldest FROM leads l WHERE ${scope} l.status = 'sotildi' AND ${SALE_AT} < ?`).get(...args, from);
   // boshqa davlat raqamlari: sanadan qat'i nazar hammasi, faqat adminga
   const foreign = req.user.role !== 'admin' ? [] : db.prepare(`${LEAD_SELECT} WHERE ${scope} ${FOREIGN_SQL} ORDER BY l.created_at DESC`).all(...args).map(rowToLead);
-  res.json({ items: [...items, ...foreign], later });
+  res.json({ items: [...items, ...foreign], later, undelivered });
 });
 
 // Admin: takroriy raqamlar ro'yxati va ularni tozalash (/:id dan oldin turishi shart)
@@ -445,7 +450,6 @@ app.get('/api/stats', (req, res) => {
   const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
   // Har bir sotuv faqat bir marta sanaladi: yetkazilgan bo'lsa — yetkazilgan kuni "muvaffaqiyatli", yo'lda bo'lsa — sotilgan kuni "oddiy".
   // Shunda oddiy + muvaffaqiyatli = jami, oylik hisobida sotuv ikki oyga tushmaydi.
-  const SALE_AT = `(CASE l.status WHEN 'muvaffaqiyatli' THEN COALESCE(l.delivered_at, l.sold_at, l.status_at) ELSE COALESCE(l.sold_at, l.status_at) END)`;
   const SALE = `l.status IN ${SOLD_SQL} AND ${SALE_AT} >= ? AND ${SALE_AT} < ?`;
   const SALE_SUMS = `COUNT(*) AS sales, COALESCE(SUM(l.sale_amount), 0) AS revenue, COALESCE(SUM(l.sale_amount IS NULL), 0) AS no_amount,
       COALESCE(SUM(l.status = 'muvaffaqiyatli'), 0) AS done, COALESCE(SUM(CASE WHEN l.status = 'muvaffaqiyatli' THEN l.sale_amount END), 0) AS done_sum,

@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../App.jsx';
 import { api, pct, fmtSumShort } from '../lib.js';
 import { Icon, Modal, Spinner } from '../ui.jsx';
+import Ranking from '../Ranking.jsx';
+import { useRange } from '../useRange.jsx';
 
 export default function Operators() {
   const { version, bump, toast, user } = useApp();
@@ -11,12 +13,28 @@ export default function Operators() {
 
   useEffect(() => { api('/users').then(setUsers).catch(e => toast(e.message, { type: 'err' })); }, [version, toast]);
 
+  const { range, picker } = useRange();
+  const [ranking, setRanking] = useState(null);
+  useEffect(() => {
+    let stop = false;
+    const load = quiet => api('/stats', { query: range })
+      .then(d => { if (!stop) setRanking(d.ranking); })
+      .catch(e => { if (!stop && !quiet) toast(e.message, { type: 'err' }); });
+    load();
+    const t = setInterval(() => load(true), 60000);
+    return () => { stop = true; clearInterval(t); };
+  }, [range, version, toast]);
+
   return (
     <div className="page">
       <header className="page-head">
         <h1>Operatorlar</h1>
         <button className="btn" onClick={() => setEdit({})}><Icon name="plus" size={16} />Operator qo‘shish</button>
       </header>
+      {ranking?.length > 0 && <>
+        <div className="rk-range">{picker}</div>
+        <Ranking list={ranking} />
+      </>}
       {!users ? <Spinner /> : (
         <div className="ops">
           {users.map(u => (

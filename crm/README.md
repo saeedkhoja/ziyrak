@@ -15,7 +15,7 @@ Landingdan kelgan arizalarni (leadlarni) boshqarish tizimi.
 | Taqsimlash | tanlab biriktiradi yoki "teng bo'lish" (eng kam yuklangan operatorga) | — |
 | Kanban | barcha operatorlar bo'yicha filtr bilan | o'zining kunlik kanbani |
 | Boshqa | Dashboard, operatorlar, faoliyat jurnali, avtomatik taqsimlash | Qayta aloqalar ro'yxati |
-| Sotuvchilar reytingi | Dashboard'da | "Natijalarim"da: hamma faol operatorning sotuv soni, tushumi va konversiyasi ko'rinadi |
+| Sotuvchilar reytingi | Dashboard va Operatorlar bo'limida | "Natijalarim"da: hamma faol operatorning sotuv soni, tushumi va konversiyasi ko'rinadi |
 
 Login turi foydalanuvchi turiga mos kelmasa kirish rad etiladi.
 
@@ -29,7 +29,7 @@ Login turi foydalanuvchi turiga mos kelmasa kirish rad etiladi.
 
 **Yangi → Bog'lanildi → Qayta aloqa → Sotildi → Sotib bo'lmaydi**
 
-- **Kunlik kanban:** ochiq leadlar (Yangi, Bog'lanildi), shu kunga yoki o'tib ketgan qayta aloqalar, shu kuni yopilganlar (Sotildi / Sotib bo'lmaydi). Kunlar orasida ‹ › bilan yuriladi.
+- **Kunlik kanban:** ochiq leadlar (Yangi, Bog'lanildi), shu kunga yoki o'tib ketgan qayta aloqalar, shu kuni yopilganlar (Sotib bo'lmaydi). Sotuvlar kassa kabi o'z kunida qoladi: Sotildi — sotilgan kunida, Muvaffaqiyatli sotuv — yetkazilgan kunida, keyingi kunga o'tmaydi. Oldingi kunlarda yetkazilmay qolganlar soni Sotildi ustuni ostida ko'rinadi. Kunlar orasida ‹ › bilan yuriladi.
 - **Swipe (telefonda):** kartani o'ngga suring — keyingi holat, chapga — oldingi. Uzoqroq sursangiz bir nechta holat o'tadi (orqa fonda qaysi holatga tushishi ko'rinib turadi). Kompyuterda kartani ustunga sudrab tashlash yoki ‹ › tugmalari.
 - **Qayta aloqa:** izoh (majburiy) va vaqt so'raladi. Vaqt kelganda operatorga **push bildirishnoma** keladi (ilova yopiq bo'lsa ham), ilova ochiq bo'lsa ovozli eslatma ham chiqadi.
 - **Sotib bo'lmaydi:** sabab tanlanadi (ixtiyoriy).

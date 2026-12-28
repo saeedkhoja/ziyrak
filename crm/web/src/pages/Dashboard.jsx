@@ -1,23 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, STATUSES, addDays, toLocalInput, pct, fmtSum, fmtSumShort, fmtNum, ago, displayName, fmtTime, download, STATUS } from '../lib.js';
+import { api, STATUSES, pct, fmtSum, fmtSumShort, fmtNum, ago, displayName, fmtTime, download, STATUS } from '../lib.js';
 import { Icon, Spinner } from '../ui.jsx';
 import Ranking from '../Ranking.jsx';
-
-const RANGES = [['today', 'Bugun'], ['7', '7 kun'], ['30', '30 kun'], ['month', 'Shu oy'], ['all', 'Hammasi']];
-const ymd = d => toLocalInput(d).slice(0, 10);
-// tayyor davr → { from, to } (YYYY-MM-DD, ikkala kun ham kiradi)
-function preset(r) {
-  const t = new Date();
-  if (r === 'all') return { from: '', to: '' };
-  if (r === 'month') return { from: ymd(new Date(t.getFullYear(), t.getMonth(), 1)), to: ymd(t) };
-  return { from: ymd(addDays(t, r === 'today' ? 0 : -(+r - 1))), to: ymd(t) };
-}
-const rangeOf = ({ from, to }) => ({
-  from: from ? new Date(from + 'T00:00').toISOString() : undefined,
-  to: to ? addDays(new Date(to + 'T00:00'), 1).toISOString() : undefined,
-});
+import { useRange } from '../useRange.jsx';
 
 export default function Dashboard() {
   const { user, version, toast, bump, operators } = useApp();
@@ -27,16 +14,7 @@ export default function Dashboard() {
   const opUser = op ? operators.find(o => String(o.id) === op) : null;
   const setOp = v => { const x = new URLSearchParams(sp); if (v) x.set('op', v); else x.delete('op'); setSp(x, { replace: true }); };
   const open = id => { const x = new URLSearchParams(sp); x.set('lead', id); setSp(x); };
-  const [picked, setPicked] = useState('month'); // tayyor davr yoki null (sana qo'lda tanlangan)
-  const [dates, setDates] = useState(() => preset('month'));
-  const { from, to } = dates;
-  const range = useMemo(() => rangeOf({ from, to }), [from, to]);
-  const pick = k => { setPicked(k); setDates(preset(k)); };
-  // boshlanish tugashdan keyin bo'lib qolsa, ikkinchisi ham shu kunga suriladi
-  const setDate = (k, v) => {
-    setPicked(null);
-    setDates(d => { const n = { ...d, [k]: v }; if (n.from && n.to && n.from > n.to) n[k === 'from' ? 'to' : 'from'] = v; return n; });
-  };
+  const { range, picker } = useRange();
   const [s, setS] = useState(null);
 
   useEffect(() => {
@@ -79,18 +57,10 @@ export default function Dashboard() {
             {opUser && <Link className="btn ghost sm" to={`/board?op=${opUser.id}`}>Kanbanini ochish</Link>}
           </div>
         )}
-        <div className="dash-range">
-          <div className="seg sm">
-            {RANGES.map(([k, l]) => <button key={k} className={picked === k ? 'on' : ''} aria-pressed={picked === k} onClick={() => pick(k)}>{l}</button>)}
-          </div>
-          <div className="dates">
-            <input className="input sm" type="date" aria-label="Qaysi sanadan" value={from} onChange={e => setDate('from', e.target.value)} />
-            <span>—</span>
-            <input className="input sm" type="date" aria-label="Qaysi sanagacha" value={to} onChange={e => setDate('to', e.target.value)} />
-          </div>
-        </div>
+        {picker}
       </header>
       {!s ? <Spinner /> : <>
+        {!admin && <Ranking list={s.ranking} meId={user.id} self />}
         <div className="tiles">
           <div className="tile money" title={fmtSum(s.sales.revenue)}>
             <span>Jami sotuv</span><b>{fmtSumShort(s.sales.revenue)}<small>so‘m</small></b>
@@ -120,7 +90,7 @@ export default function Dashboard() {
         </div>
         <p className="muted sm" style={{ margin: '-8px 0 14px' }}>Muvaffaqiyatli sotuv — yetkazilgan kun bo‘yicha, oddiy sotuv — sotilgan kun bo‘yicha. Oddiy sotuv yetkazilgach muvaffaqiyatliga o‘tadi, shuning uchun har bir sotuv bir marta sanaladi. Leadlar — kelgan kun bo‘yicha.</p>
 
-        <Ranking list={s.ranking} meId={admin ? +op : user.id} self={!admin} />
+        {admin && <Ranking list={s.ranking} meId={+op} />}
 
         <section className="card-box delivered-box">
           <div className="box-head">
