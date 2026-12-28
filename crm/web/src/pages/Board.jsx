@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../App.jsx';
-import { api, STATUSES, STATUS, FOREIGN, isForeign, dayRange, addDays, startOfDay, fmtDate, dayLabel, fmtTime, fmtPhone, ago, leadFields, displayName, fmtSum, fmtSumShort, isSold } from '../lib.js';
+import { api, STATUSES, STATUS, FOREIGN, isForeign, addDays, startOfDay, fmtDate, dayLabel, fmtTime, fmtPhone, ago, leadFields, displayName, fmtSum, fmtSumShort, isSold } from '../lib.js';
 import { Icon, StatusPill, Empty, Spinner, useMobile } from '../ui.jsx';
+import { useRange } from '../useRange.jsx';
 
 export default function Board() {
   const { user, version, changeStatus, operators } = useApp();
@@ -10,7 +11,7 @@ export default function Board() {
   const mobile = useMobile();
   const [hint, setHint] = useState(() => localStorage.getItem('zr_swipehint') !== '0');
   const [sp, setSp] = useSearchParams();
-  const [day, setDay] = useState(() => startOfDay(new Date()));
+  const { range, picker, dates, picked, pick, setDay } = useRange('today');
   // admin: qaysi operatorning kanbani (URL'da ?op= — sahifani yangilasa ham, havola bilan ham ochiladi)
   const op = admin ? sp.get('op') || '' : '';
   const setOp = v => { const s = new URLSearchParams(sp); if (v) s.set('op', v); else s.delete('op'); setSp(s, { replace: true }); };
@@ -19,19 +20,21 @@ export default function Board() {
   const [q, setQ] = useState('');
   const [tab, setTab] = useState('yangi');
 
+  const req = useRef(0); // davr tez almashtirilsa, kechikib kelgan eski javob yangisini bosib ketmasin
   const load = useCallback(() => {
-    api('/board', { query: { ...dayRange(day), operator: op } }).then(setData).catch(() => {});
-  }, [day, op]);
+    const n = ++req.current;
+    api('/board', { query: { ...range, operator: op } }).then(d => { if (n === req.current) setData(d); }).catch(() => {});
+  }, [range, op]);
   useEffect(() => { load(); }, [load, version]);
-  // sahifa tunda ochiq qolsa, "bugun" yangi kunga o'tadi — yangi sotuvlar kechagi kunda qidirilmasin
+  // sahifa tunda ochiq qolsa, "Bugun" (va boshqa tayyor davrlar) yangi kunga o'tadi — yangi sotuvlar kechagi kunda qidirilmasin
   const today = useRef(+startOfDay(new Date()));
   useEffect(() => {
     const t = setInterval(() => {
       const was = today.current; today.current = +startOfDay(new Date());
-      if (was !== today.current && +day === was) setDay(new Date(today.current)); else load();
+      if (was !== today.current && picked) pick(picked); else load();
     }, 60000);
     return () => clearInterval(t);
-  }, [load, day]);
+  }, [load, picked, pick]);
 
   const setLocal = useCallback(u => setData(d => d && ({ ...d, items: d.items.map(x => (x.id === u.id ? { ...x, ...u } : x)) })), []);
   const move = useCallback((lead, to) => changeStatus(lead, to, setLocal), [changeStatus, setLocal]);
@@ -53,8 +56,11 @@ export default function Board() {
   const columns = admin ? [...STATUSES, FOREIGN] : STATUSES;
   const cur = columns.find(s => s.key === tab) || STATUSES[0]; // telefonda ochiq turgan ustun
 
-  const isToday = +day === +startOfDay(new Date());
-  // shu kunning kassasi: "Sotildi" va "Muvaffaqiyatli" ustunlaridagi hamma sotuv (server faqat shu kunnikini beradi)
+  // sarlavha: bitta kun, oraliq yoki hamma vaqt
+  const dFrom = dates.from ? new Date(dates.from + 'T00:00') : null, dTo = dates.to ? new Date(dates.to + 'T00:00') : null;
+  const oneDay = dFrom && dates.from === dates.to;
+  const title = oneDay ? dayLabel(dFrom) : !dFrom && !dTo ? 'Hammasi' : `${dFrom ? dayLabel(dFrom) : '…'} — ${dTo ? dayLabel(dTo) : '…'}`;
+  // shu davrning kassasi: "Sotildi" va "Muvaffaqiyatli" ustunlaridagi hamma sotuv (server faqat shu davrnikini beradi)
   const soldDay = (data?.items || []).filter(l => isSold(l.status));
   const doneToday = soldDay.length;
   const revenueToday = soldDay.reduce((a, l) => a + (l.sale_amount || 0), 0);
@@ -62,7 +68,7 @@ export default function Board() {
   const notes = {
     qayta_aloqa: data?.later > 0 && <p className="muted center sm">+{data.later} ta qayta aloqa keyingi kunlarga belgilangan</p>,
     sotildi: data?.undelivered?.count > 0 && (
-      <p className="muted center sm">Oldingi kunlarda {data.undelivered.count} ta yetkazilmagan sotuv bor. <button className="link sm" onClick={() => setDay(startOfDay(new Date(data.undelivered.oldest)))}>Eng eskisini ko‘rish ({dayLabel(new Date(data.undelivered.oldest))})</button></p>
+      <p className="muted center sm">Oldingi kunlarda {data.undelivered.count} ta yetkazilmagan sotuv bor. <button className="link sm" onClick={() => setDay(new Date(data.undelivered.oldest))}>Eng eskisini ko‘rish ({dayLabel(new Date(data.undelivered.oldest))})</button></p>
     ),
   };
   const openCount = (cols.yangi?.length || 0) + (cols.boglanildi?.length || 0) + (cols.qayta_aloqa?.length || 0);
@@ -71,14 +77,14 @@ export default function Board() {
     <div className="board-page">
       <header className="page-head board-head">
         <div className="daynav">
-          <button className="icon-btn" onClick={() => setDay(d => addDays(d, -1))} aria-label="Oldingi kun"><Icon name="left" /></button>
-          <div className="daynav-t"><b>{dayLabel(day)}</b><span>{fmtDate(day)}</span></div>
-          <button className="icon-btn" onClick={() => setDay(d => addDays(d, 1))} aria-label="Keyingi kun"><Icon name="right" /></button>
-          {!isToday && <button className="btn ghost sm" onClick={() => setDay(startOfDay(new Date()))}>Bugun</button>}
+          <button className="icon-btn" onClick={() => setDay(addDays(dFrom || dTo || new Date(), -1))} aria-label="Oldingi kun"><Icon name="left" /></button>
+          <div className="daynav-t"><b>{title}</b><span>{oneDay ? fmtDate(dFrom) : 'tanlangan davr'}</span></div>
+          <button className="icon-btn" onClick={() => setDay(addDays(dTo || dFrom || new Date(), 1))} aria-label="Keyingi kun"><Icon name="right" /></button>
         </div>
+        {picker}
         <div className="board-tools">
           <label className="search"><Icon name="search" size={16} /><input placeholder="Ism yoki telefon" value={q} onChange={e => setQ(e.target.value)} /></label>
-          <div className="today-score" title={isToday ? 'Bugun sotilgan' : 'Shu kuni sotilgan'}>
+          <div className="today-score" title="Tanlangan davrdagi sotuvlar">
             <b>{doneToday}</b> sotildi{revenueToday > 0 && <> · <b>{fmtSumShort(revenueToday)}</b> so‘m</>}
           </div>
         </div>

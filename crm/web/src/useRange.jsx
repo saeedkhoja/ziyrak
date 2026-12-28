@@ -15,10 +15,10 @@ const rangeOf = ({ from, to }) => ({
   to: to ? addDays(new Date(to + 'T00:00'), 1).toISOString() : undefined,
 });
 
-/* Davr tanlash (tayyor davrlar + N sanadan N sanagacha): { range — API uchun, picker — tugmalar } */
-export function useRange() {
-  const [picked, setPicked] = useState('month'); // tayyor davr yoki null (sana qo'lda tanlangan)
-  const [dates, setDates] = useState(() => preset('month'));
+/* Davr tanlash (tayyor davrlar + N sanadan N sanagacha): { range — API uchun, picker — tugmalar, dates — tanlangan kunlar } */
+export function useRange(initial = 'month') {
+  const [picked, setPicked] = useState(initial); // tayyor davr yoki null (sana qo'lda tanlangan)
+  const [dates, setDates] = useState(() => preset(initial));
   const { from, to } = dates;
   const range = useMemo(() => rangeOf({ from, to }), [from, to]);
   const pick = k => { setPicked(k); setDates(preset(k)); };
@@ -26,6 +26,12 @@ export function useRange() {
   const setDate = (k, v) => {
     setPicked(null);
     setDates(d => { const n = { ...d, [k]: v }; if (n.from && n.to && n.from > n.to) n[k === 'from' ? 'to' : 'from'] = v; return n; });
+  };
+  // bitta kunni tanlash (kanbandagi ‹ › uchun)
+  const setDay = d => {
+    const v = ymd(d);
+    if (v === ymd(new Date())) return pick('today');
+    setPicked(null); setDates({ from: v, to: v });
   };
   const picker = (
     <div className="dash-range">
@@ -39,5 +45,5 @@ export function useRange() {
       </div>
     </div>
   );
-  return { range, picker };
+  return { range, picker, dates, picked, pick, setDay };
 }

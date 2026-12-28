@@ -556,3 +556,5 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
 .rk li.none .rk-top { color: var(--muted); }
 @media (max-width: 760px) { .rk li { padding: 10px 8px; gap: 10px; } .box-head .seg { width: 100%; } }
 .rk-range { margin-bottom: 12px; }
+.rk-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 760px) { .rk-filters { width: 100%; } }

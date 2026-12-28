@@ -206,10 +206,10 @@ app.get('/api/leads', (req, res) => {
 });
 
 // Kunlik kanban: ochiq leadlar + shu kunga (yoki o'tib ketgan) qayta aloqalar + shu kunning sotuvlari va yopilganlari.
-// Sotuvlar kassa kabi: har kunniki o'z kunida qoladi, keyingi kunga o'tmaydi.
+// Sotuvlar kassa kabi: har kunniki o'z kunida qoladi, keyingi kunga o'tmaydi. from/to — bitta kun yoki istalgan davr.
 app.get('/api/board', (req, res) => {
-  const from = isoOrNull(req.query.from), to = isoOrNull(req.query.to);
-  if (!from || !to) bad('from/to kerak');
+  // sana berilmasa — hamma vaqt
+  const from = isoOrNull(req.query.from) || '1970-01-01T00:00:00.000Z', to = isoOrNull(req.query.to) || '9999-12-31T00:00:00.000Z';
   const where = [], args = [];
   if (req.user.role !== 'admin') { where.push('l.assigned_to = ?'); args.push(req.user.id); }
   else if (req.query.operator === 'none') where.push('l.assigned_to IS NULL');
