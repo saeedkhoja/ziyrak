@@ -69,12 +69,16 @@ export default function Dashboard() {
             <span>Oddiy sotuv (Sotildi, yo‘lda)</span><b>{fmtSumShort(s.plain.revenue)}<small>so‘m</small></b>
             <em>{s.plain.count} ta sotildi</em>
           </div>
+          {/* real tushum emas: yo'ldagilarning hammasi yetkazilsa qancha bo'lishi */}
+          <div className="tile forecast" title={`${fmtSum(s.delivered.revenue)} + ${fmtSum(s.plain.revenue)} = ${fmtSum(s.sales.revenue)}`}>
+            <span>Umumiy sotuv <i>taxminiy</i></span><b>{fmtSumShort(s.sales.revenue)}<small>so‘m</small></b>
+            <em>{s.sales.count} ta · yo‘ldagilarning hammasi yetkazilsa</em>
+          </div>
           <div className="tile" title={fmtSum(s.sales.count ? s.sales.revenue / s.sales.count : 0)}>
             <span>O‘rtacha chek</span><b>{fmtSumShort(s.sales.count ? s.sales.revenue / s.sales.count : 0)}<small>so‘m</small></b>
             <em>bir sotuvga{s.sales.no_amount > 0 ? ` · ${s.sales.no_amount} ta sotuvda summa yo‘q` : ''}</em>
           </div>
-          <div className="tile"><span>Kelgan leadlar</span><b>{s.total}</b><em>shu davrda kelgan</em></div>
-          <div className="tile"><span>Konversiya</span><b>{pct(s.leads_sold, s.total)}%</b><em>kelgan {s.total} ta leaddan {s.leads_sold} tasi sotuvga aylandi</em></div>
+          <div className="tile"><span>Kelgan leadlar</span><b>{s.total}</b><em>konversiya {pct(s.leads_sold, s.total)}% · {s.leads_sold} tasi sotuvga aylandi</em></div>
           {admin && !op ? (
             <div className={'tile' + (s.unassigned ? ' warn' : '')}>
               <span>Taqsimlanmagan</span><b>{s.unassigned}</b>
